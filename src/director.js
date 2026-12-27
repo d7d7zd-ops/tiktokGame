@@ -9,12 +9,11 @@ export class Director {
     if (shot.hole) { const h = shot.hole; this.live = { ...this.live, x: h.x, z: h.z, dist: this.distFor(h) }; }
     const d = this.goalPose(0, true); this.far = Math.hypot(d.x - this.from.x, d.z - this.from.z); this.dur = Math.min(3, 1.3 + this.far * 0.008); this.onCut(this.shot);
   }
-  distFor(h) { return 41 + h.r * 9.6; }
+  distFor(h) { return h.giant > 15 ? 70 + h.r * 6.4 : 41 + h.r * 9.6; }
   // 观众刚加入 → 给一个专属特写（排队，避免刷屏时乱跳）
   want(shot, hold, pr) { this.queue = this.queue.filter(q => q.shot.hole !== shot.hole); if (this.shot.hole && this.shot.hole === shot.hole) { this.shot.until = Math.max(this.shot.until, this.t + hold); this.shot.pr = Math.max(this.shot.pr || 0, pr); return; } this.queue.push({ shot: { ...shot, pr }, hold, pr, at: this.t }); this.queue.sort((a, b) => b.pr - a.pr); this.queue.length = Math.min(this.queue.length, 4); }
   goalPose(dt, snap) {
     const s = this.shot, l = this.live; if (s.type === 'wide') return { x: 0, z: 6, y: 0, dist: 330, pitch: 0.6, yaw: 0.6 + this.t * 0.035 };
-    if (s.type === 'spot') return { x: s.x, z: s.z, y: s.y, dist: s.dist, pitch: 0.82, yaw: 0.6 + Math.sin(this.t * 0.07) * 0.22 };
     const h = s.hole, a = snap ? 1 : 1 - Math.exp(-dt * 3); l.x += (h.x + h.vx * 0.45 - l.x) * a; l.z += (h.z + h.vz * 0.45 - l.z) * a; l.dist += ((s.close ? 0.84 : h.mood === 'love' ? 1.22 : 1) * this.distFor(h) - l.dist) * (snap ? 1 : 1 - Math.exp(-dt * 1.4));
     return { x: l.x, z: l.z, y: 1 + h.y * 0.5, dist: l.dist, pitch: 0.84, yaw: 0.6 + Math.sin(this.t * 0.07) * 0.22 };
   }

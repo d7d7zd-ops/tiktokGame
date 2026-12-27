@@ -7,7 +7,7 @@ export const GIFTS = {
   gulp:    { zh: '蛇吞象', en: 'Big gulp', gift: '能量电池', gen: 'Energy cell', cost: 99, dur: 31, lane: 'gulp', hold: 16, buff: '过载', buffEn: 'Overload', match: ['能量电池', 'energy cell'] },
   boom:    { zh: '恋爱脑', en: 'Love struck', gift: '爱的爆炸', gen: 'Love blast', cost: 199, dur: 22, lane: 'main', hold: 16, buff: '万物追我', buffEn: 'Everyone loves me', match: ['爱的爆炸', 'love blast'] },
   tour:    { zh: '移动美食街', en: 'Food street', gift: '派对话筒', gen: 'Party mic', cost: 299, dur: 21, lane: 'main', hold: 21, buff: '美食派对', buffEn: 'Food party', match: ['派对话筒', 'party mic'] },
-  pizza:   { zh: '把城市当披萨', en: 'City pizza', gift: '神秘空投', gen: 'Mystery drop', cost: 520, dur: 44, lane: 'pizza', hold: 12.5, buff: '城市之王', buffEn: 'City king', match: ['神秘空投', 'mystery drop'] },
+  super:   { zh: '超级黑洞', en: 'Super hole', gift: '神秘空投', gen: 'Mystery drop', cost: 520, dur: 30, lane: 'main', hold: 31, buff: '超级黑洞', buffEn: 'Super hole', match: ['神秘空投', 'mystery drop'] },
 };
 export const TUNE = {
   WINDOW: 8,          // 挑战窗口（秒）
@@ -24,7 +24,9 @@ export const TUNE = {
   SLAM: { range: 2.1, max: 12 },  // 打嗝火箭落地：波及半径倍数、最多吃几件
   CANDY: [7, 0.006],  // 每根仙女棒最后附赠的甜筒：[基础分, 当前分数百分比]
   CATCH: 0.5,         // 追赶加成上限：分数越落后于榜首，得分越高，最多 +50%
-  // 推翻国王：所需人数 = 近 30 秒活跃人数 × share，限制在 min～max；国王至少保住 keep 秒
+  // 超级黑洞：体型半径（随原体型略增）、移速（米/秒）、引力范围倍数、同时卷在空中的物件上限、分值倍率、吃掉的东西几秒后重建
+  SUPER: { size: tr => Math.min(29, 22 + tr * 0.35), speed: 46, pull: 1.75, flying: 26, pts: 1, regrow: 11 },
+  // 推翻超级黑洞：所需人数 = 近 30 秒活跃人数 × share，限制在 min～max；至少保住 keep 秒
   COUP: { share: 0.35, min: 3, max: 12, keep: 14 },
   suck: r => r + 2.5, // 吸取半径：弹簧舌 1.5 倍、回旋镖 2.5 倍
 };
@@ -35,8 +37,7 @@ export const BUFFS = {
   gulp:  { T: 17, boost: 1.3, mag: [0.6, 1.5], armor: true, speed: 1.25 },
   boom:  { T: 21, boost: 1.3, armor: true, speed: 1.2 },
   tour:  { T: 15.5, boost: 1.65, mag: [0.24, 2.3], rain: [0.6, 36, 0.024], armor: true },
-  pizza: { T: 32, boost: 1.7, mag: [0.36, 2], rain: [0.9, 24, 0.014], armor: true, speed: 1.35 },
-  bite:  { T: 20, boost: 1.25, rain: [2.5, 12, 0.03] },
+  super: { T: 26, boost: 1, armor: true },
 };
 export const MAX = 20, BIG = 25; // 半径上限：平时 / 增益期间
 export const NEED = 1.06; // 现有规则：r ≥ 物件半径 × 1.06 可吞
@@ -46,7 +47,7 @@ const RULES = [
   [/^(加入|join|1)$/, () => ({ cmd: 'join' })], [/^(找我|find me|find)$/, () => ({ cmd: 'find' })],
   [/^(吃灯|eat lamp)$/, () => ({ cmd: 'eat', cat: 'lamp' })], [/^(吃车|eat car)$/, () => ({ cmd: 'eat', cat: 'car' })], [/^(吃泉|吃喷泉|eat fountain)$/, () => ({ cmd: 'eat', cat: 'fountain' })],
   [/^(爆吸|suck)$/, () => ({ cmd: 'burst' })], [/^(?:帮|help)\s*(\d{1,2})(?:号)?$/, m => ({ cmd: 'help', n: +m[1] })],
-  [/^(走左|左|left)$/, () => ({ cmd: 'vote', side: 0 })], [/^(走右|右|right)$/, () => ({ cmd: 'vote', side: 1 })], [/^(分一口|bite)$/, () => ({ cmd: 'bite' })], [/^(推翻|推翻国王|overthrow)$/, () => ({ cmd: 'coup' })],
+  [/^(走左|左|left)$/, () => ({ cmd: 'vote', side: 0 })], [/^(走右|右|right)$/, () => ({ cmd: 'vote', side: 1 })], [/^(推翻|推翻国王|overthrow)$/, () => ({ cmd: 'coup' })],
 ];
 export function parse(text) {
   const s = String(text || '').normalize('NFKC').trim().toLowerCase().replace(/[!！.。~～]+$/, '').trim();

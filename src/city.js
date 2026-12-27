@@ -1,4 +1,5 @@
 // 城市：地表、摆件布局、实例化渲染、车流行人、坠落与重生
+import { TUNE } from './gifts.js';
 import * as THREE from 'three';
 import { Kit, TYPES, buildModel, GRASS, SAND, TILE, WATER, WHEEL_Y, CABINS } from './models.js';
 import { toyMaterial, seaMaterial, U } from './toon.js';
@@ -203,9 +204,9 @@ export class City {
 
   /* 演出道具：接口与物件一致，但不在 items 里，永不进入排名 */
   prop(type, x, z, o = {}) {
-    const T = TYPES[type]; this.geo ||= {}; this.pmat ||= toyMaterial(); this.tmat ||= toyMaterial({ tray: true });
+    const T = TYPES[type]; this.geo ||= {}; this.pmat ||= toyMaterial();
     if (!this.geo[type]) { const g = this.geo[type] = buildModel(type), a = g.attributes.aColor, k = g.attributes.aKind; if (T.tints) { _c.set(T.tints[0]); for (let i = 0; i < k.count; i++) if (k.getX(i) === 1) a.setXYZ(i, a.getX(i) * _c.r, a.getY(i) * _c.g, a.getZ(i) * _c.b); } }
-    const mesh = new THREE.Mesh(this.geo[type], type === 'slice' ? this.tmat : this.pmat); mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; this.scene.add(mesh);
+    const mesh = new THREE.Mesh(this.geo[type], this.pmat); mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; this.scene.add(mesh);
     const s = o.s ?? 1, it = { prop: true, type, T, mesh, x, z, y: o.y ?? 0.13, rot: o.rot ?? 0, s, r: T.r * s, h: T.h * s, pts: 0, state: HELD, t: 0, sx: 1, sy: 1, tiltX: 0, tiltZ: 0, drop: 0, wob: 0, m: new Float32Array(16), hx: x, hz: z, label: o.label, tint: [1, 0.85, 0.7] }; (this.props ||= []).push(it); return it;
   }
   drop(p) { p.state = GONE; this.scene.remove(p.mesh); }
@@ -214,7 +215,7 @@ export class City {
   hold(it) { it.keep = [it.x, it.z, it.rot]; it.state = HELD; it.wob = 0; it.dirty = true; }
 
   /* 被黑洞吃掉 */
-  eat(it, hole) { it.x += it.ox2 || 0; it.z += it.oz2 || 0; it.ox2 = it.oz2 = 0; it.state = FALL; it.t = 0; it.vy = 0; it.hole = hole; it.ox = it.x - hole.x; it.oz = it.z - hole.z; it.rad = hole.r; it.ang = Math.atan2(it.oz, it.ox); it.spin = (Math.random() - 0.5) * 3; it.drop = (it.drop || 0) - (it.lift || 0); it.lift = 0; if (it.linked) for (const l of it.linked) { l.state = GONE; } }
+  eat(it, hole) { it.x += it.ox2 || 0; it.z += it.oz2 || 0; it.ox2 = it.oz2 = 0; it.state = FALL; it.t = 0; it.vy = 0; it.hole = hole; it.ox = it.x - hole.x; it.oz = it.z - hole.z; it.rad = hole.r; it.quick = !!hole.giant; it.ang = Math.atan2(it.oz, it.ox); it.spin = (Math.random() - 0.5) * 3; it.drop = (it.drop || 0) - (it.lift || 0); it.lift = 0; if (it.linked) for (const l of it.linked) { l.state = GONE; } }
   regrow(it) { it.big = 1; it.ox2 = it.oz2 = it.lift = 0; it.state = POP; it.t = 0; it.x = it.hx; it.z = it.hz; it.rot = it.hrot; it.tiltX = it.tiltZ = 0; it.drop = 0; it.dirty = true; if (this.cars.includes(it)) { if (it.turn) [it.dx, it.dz] = it.turn; this.seg(it); it.u = Math.random() * it.len; it.v = 0; } if (it.linked) for (const l of it.linked) { l.state = POP; l.t = 0; l.dirty = true; } }
   reset() { for (const it of this.items) if (it.state !== IDLE && !it.parent) this.regrow(it); }
 
@@ -241,7 +242,7 @@ export class City {
     it.t += dt; const h = it.hole, big = Math.min(1, it.h / 14);
     it.vy += dt * (34 - big * 14) * (it.t < 0.12 + big * 0.25 ? 0.25 : 1); it.drop += it.vy * dt; const k = Math.exp(-it.t * 2.6); const lim = Math.max(0, it.rad - it.r * 0.8); const d = Math.min(Math.hypot(it.ox, it.oz), lim + 3 * k) * k;
     it.x = h.x + Math.cos(it.ang) * d; it.z = h.z + Math.sin(it.ang) * d; const tl = Math.min(1.25 - big * 0.65, it.t * (1.9 - big)); it.tiltX = -Math.sin(it.ang) * tl; it.tiltZ = Math.cos(it.ang) * tl; it.rot += it.spin * dt; it.sx = it.sy = (1 - Math.min(0.45, it.t * 0.35)) * (it.big || 1); it.dirty = true;
-    if (it.drop > it.h + it.rad * 1.9 + 2 || it.t > 3) { it.state = GONE; it.t = 24 + Math.random() * 12; }
+    if (it.drop > it.h + it.rad * 1.9 + 2 || it.t > 3) { it.state = GONE; it.t = it.quick ? TUNE.SUPER.regrow * (0.8 + Math.random() * 0.5) : 24 + Math.random() * 12; }
   }
   compose(it) {
     _q.setFromEuler(_e.set(it.tiltX, 0, it.tiltZ, 'YXZ')); _q2.setFromAxisAngle(_ax.set(0, 1, 0), it.rot); _q.multiply(_q2);

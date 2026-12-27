@@ -16,7 +16,7 @@ float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
 `;
 
 // aKind: 0 普通 1 可染色 2 玻璃 3 自发光 4 草 5 沙 6 地砖 7 水
-export function toyMaterial({ ground = false, tray = false } = {}) {
+export function toyMaterial({ ground = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0 });
   if (ground) {
     m.stencilWrite = true;
@@ -24,7 +24,6 @@ export function toyMaterial({ ground = false, tray = false } = {}) {
     m.stencilFunc = THREE.NotEqualStencilFunc;
     m.roughness = 0.95;
   }
-  if (tray) { m.stencilWrite = true; m.stencilRef = 2; m.stencilFunc = THREE.NotEqualStencilFunc; } // 托盘只被托盘上的洞开口
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader
