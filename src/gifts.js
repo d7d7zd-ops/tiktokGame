@@ -6,7 +6,7 @@ export const GIFTS = {
   twin:    { zh: '双胞胎黑洞', en: 'Twin hole', gift: '魔法镜', gen: 'Magic mirror', cost: 19, dur: 15.5, lane: 'twin', hold: 12, match: ['魔法镜', 'magic mirror'] },
   gulp:    { zh: '蛇吞象', en: 'Big gulp', gift: '能量电池', gen: 'Energy cell', cost: 99, dur: 31, lane: 'gulp', hold: 16, buff: '过载', buffEn: 'Overload', match: ['能量电池', 'energy cell'] },
   boom:    { zh: '恋爱脑', en: 'Love struck', gift: '爱的爆炸', gen: 'Love blast', cost: 199, dur: 22, lane: 'main', hold: 16, buff: '万物追我', buffEn: 'Everyone loves me', match: ['爱的爆炸', 'love blast'] },
-  tour:    { zh: '移动美食街', en: 'Food street', gift: '派对话筒', gen: 'Party mic', cost: 299, dur: 21, lane: 'main', hold: 21, buff: '美食派对', buffEn: 'Food party', match: ['派对话筒', 'party mic'] },
+  party:   { zh: '全城蹦迪', en: 'City disco', gift: '派对话筒', gen: 'Party mic', cost: 299, dur: 23, lane: 'main', hold: 23, buff: '全城蹦迪', buffEn: 'City disco', match: ['派对话筒', 'party mic'] },
   super:   { zh: '超级黑洞', en: 'Super hole', gift: '神秘空投', gen: 'Mystery drop', cost: 520, dur: 30, lane: 'main', hold: 31, buff: '超级黑洞', buffEn: 'Super hole', match: ['神秘空投', 'mystery drop'] },
 };
 export const TUNE = {
@@ -24,6 +24,9 @@ export const TUNE = {
   SLAM: { range: 2.1, max: 12 },  // 打嗝火箭落地：波及半径倍数、最多吃几件
   CANDY: [7, 0.006],  // 每根仙女棒最后附赠的甜筒：[基础分, 当前分数百分比]
   CATCH: 0.5,         // 追赶加成上限：分数越落后于榜首，得分越高，最多 +50%
+  // 全城蹦迪：演出秒数、节拍间隔 [最慢, 最快]、起跳范围 [起始, 每秒扩大]、每次重拍弹起件数 [热度 0, 热度满]、终场起飞件数
+  // 热度 = 自然升温（最高 0.45）+ 观众发「嗨」；同一人每 hypeCd 秒计一次；snack 为参与者终场分到的美食份数
+  PARTY: { time: 18, beat: [0.5, 0.36], range: [26, 2.2], hop: [3, 8], finale: 22, hypeCd: 1, snack: 3 },
   // 超级黑洞：体型半径（随原体型略增）、移速（米/秒）、引力范围倍数、同时卷在空中的物件上限、分值倍率、吃掉的东西几秒后重建
   SUPER: { size: tr => Math.min(29, 22 + tr * 0.35), speed: 46, pull: 1.75, flying: 26, pts: 1, regrow: 11 },
   // 推翻超级黑洞：所需人数 = 近 30 秒活跃人数 × share，限制在 min～max；至少保住 keep 秒
@@ -36,7 +39,7 @@ export const BUFFS = {
   dash:  { T: 7.2, boost: 1.12 },
   gulp:  { T: 17, boost: 1.3, mag: [0.6, 1.5], armor: true, speed: 1.25 },
   boom:  { T: 21, boost: 1.3, armor: true, speed: 1.2 },
-  tour:  { T: 15.5, boost: 1.65, mag: [0.24, 2.3], rain: [0.6, 36, 0.024], armor: true },
+  party: { T: 20.5, boost: 1.65, rain: [0.9, 30, 0.02], armor: true },
   super: { T: 26, boost: 1, armor: true },
 };
 export const MAX = 20, BIG = 25; // 半径上限：平时 / 增益期间
@@ -47,7 +50,7 @@ const RULES = [
   [/^(加入|join|1)$/, () => ({ cmd: 'join' })], [/^(找我|find me|find)$/, () => ({ cmd: 'find' })],
   [/^(吃灯|eat lamp)$/, () => ({ cmd: 'eat', cat: 'lamp' })], [/^(吃车|eat car)$/, () => ({ cmd: 'eat', cat: 'car' })], [/^(吃泉|吃喷泉|eat fountain)$/, () => ({ cmd: 'eat', cat: 'fountain' })],
   [/^(爆吸|suck)$/, () => ({ cmd: 'burst' })], [/^(?:帮|help)\s*(\d{1,2})(?:号)?$/, m => ({ cmd: 'help', n: +m[1] })],
-  [/^(走左|左|left)$/, () => ({ cmd: 'vote', side: 0 })], [/^(走右|右|right)$/, () => ({ cmd: 'vote', side: 1 })], [/^(推翻|推翻国王|overthrow)$/, () => ({ cmd: 'coup' })],
+  [/^(嗨+|hype|party)$/, () => ({ cmd: 'hype' })], [/^(推翻|推翻国王|overthrow)$/, () => ({ cmd: 'coup' })],
 ];
 export function parse(text) {
   const s = String(text || '').normalize('NFKC').trim().toLowerCase().replace(/[!！.。~～]+$/, '').trim();

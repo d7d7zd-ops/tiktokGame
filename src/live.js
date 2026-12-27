@@ -15,13 +15,13 @@ export class Bots {
   constructor(game, size) { this.g = game; this.size = size; this.t = 0; this.helpers = true; this.spend = false; this.gt = 6; this.plan = []; this.names = NAMES.slice().sort(() => Math.random() - 0.5); }
   update(dt) { // 人少补得快，满员后偶尔来一个
     if (this.g.phase !== 'play') { this.plan = []; return; } const S = this.g.skills, say = (n, text) => this.g.handle({ type: 'chat', user: makeUser(n), text }), any = () => this.names[Math.random() * this.names.length | 0];
-    if (this.helpers) { // 模拟观众帮忙、投票、推翻
+    if (this.helpers) { // 模拟观众帮忙、蹦迪、推翻
       for (const c of S.open) if (!c.bot) { c.bot = true; if (Math.random() < 0.75) this.plan.push({ t: 2.6 + Math.random() * 4, f: () => say(any(), '帮' + c.no) }); if (c.h.user.demo !== false && Math.random() < 0.6) this.plan.push({ t: 1.5 + Math.random() * 4, f: () => say(c.h.user.name, '爆吸') }); }
-      for (const h of this.g.holes) { const a = h.sk?.on.main; if (a?.votes && !a.bot) { a.bot = true; for (let i = 0; i < 7; i++) this.plan.push({ t: 1 + Math.random() * 3.6, f: () => say(any(), Math.random() < 0.55 ? '走左' : '走右') }); } }
+      for (const a of S.parties()) if (!a.bot) { a.bot = true; for (let i = 0; i < 26; i++) this.plan.push({ t: 1.5 + Math.random() * 17, f: () => say(any(), '嗨') }); }
       for (const h of S.kings()) { const b = S.king(h); if (!b.bot) { b.bot = true; const n = Math.floor(Math.random() * (b.need * 1.7)); for (let i = 0; i < n; i++) this.plan.push({ t: 4 + Math.random() * 22, f: () => say(this.names[i], '推翻') }); } }
     }
     for (const p of this.plan) { p.t -= dt; if (p.t <= 0) p.f(); } this.plan = this.plan.filter(p => p.t > 0);
-    if (this.spend && (this.gt -= dt) < 0) { this.gt = 5 + Math.random() * 6; const l = this.g.alive().filter(h => h.user.demo !== false), k = ['tongue', 'tongue', 'tongue', 'dash', 'dash', 'twin', 'twin', 'gulp', 'boom', 'tour', 'super']; if (l.length) this.g.handle({ type: 'gift', user: l[Math.random() * l.length | 0].user, gift: k[Math.random() * k.length | 0], count: 1 }); }
+    if (this.spend && (this.gt -= dt) < 0) { this.gt = 5 + Math.random() * 6; const l = this.g.alive().filter(h => h.user.demo !== false), k = ['tongue', 'tongue', 'tongue', 'dash', 'dash', 'twin', 'twin', 'gulp', 'boom', 'party', 'super']; if (l.length) this.g.handle({ type: 'gift', user: l[Math.random() * l.length | 0].user, gift: k[Math.random() * k.length | 0], count: 1 }); }
     this.t -= dt; if (this.t > 0) return; const n = this.g.alive().length; this.t = n < this.size * 0.6 ? 0.35 : 2.5 + Math.random() * 3; if (n >= this.size) return;
     const u = this.names.find(x => !this.g.holes.some(h => h.user.id === x)); if (!u) return; this.names.push(this.names.splice(this.names.indexOf(u), 1)[0]); this.g.handle({ type: 'chat', user: makeUser(u), text: '加入' });
   }

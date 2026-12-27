@@ -203,7 +203,7 @@ const pot = k => { k.cyl(0.42, 0.6, 0.8, '#e8744f').cyl(0.66, 0.66, 0.2, '#ff8a6
 const donut = k => { k.torus(0.66, 0.34, '#e9a45c', 0, 0.32, 0, 0, Math.PI / 2, 0, 40).torus(0.66, 0.325, '#ff86b5', 0, 0.4, 0, 0, Math.PI / 2, 0, 40); const cs = ['#fff', '#ffe15a', '#6fd6ff', '#8cf0a0']; for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.66 + Math.sin(i * 5) * 0.17; k.box(0.05, 0.05, 0.14, cs[i % 4], Math.cos(a) * r, 0.69, Math.sin(a) * r, 0, 0.02, 0, i * 1.9); } };
 const burger = k => { k.cyl(0.95, 1, 0.36, '#f0a04b', 0, 0, 0, 0, 22, 0.14).cyl(1.06, 1.06, 0.14, '#69c950', 0, 0.34, 0, 0, 12, 0.05).cyl(1, 1, 0.28, '#8a4a35', 0, 0.46, 0, 0, 22, 0.1).box(1.5, 0.06, 1.5, '#ffd23e', 0, 0.74, 0, 0, 0.02, 0, 0.6).cyl(0.98, 0.98, 0.12, '#ff5a4d', 0, 0.79, 0, 0, 22, 0.05); const d = new THREE.SphereGeometry(1, 22, 8, 0, 6.2832, 0, 1.571); d.scale(1, 0.7, 1); k.add(d, '#f5a94f', 0, 0.9, 0); for (let i = 0; i < 10; i++) { const a = i * 2.4, r = 0.2 + i * 0.055; k.ball(0.06, '#fff0c4', Math.cos(a) * r, 0.9 + 0.71 * Math.sqrt(1 - r * r), Math.sin(a) * r, 0, 1, 0.6, 1.4, 1); } };
 const icecone = k => k.cyl(0.1, 0.62, 1.4, '#f0ad62', 0, 0, 0, 0, 14).ball(0.72, '#ffb3cf', 0, 1.65, 0).ball(0.55, '#fff3df', 0, 2.35, 0).ball(0.2, '#e8455a', 0, 2.95, 0);
-const chef = k => { k.cyl(0.36, 0.38, 0.34, W, 0, 0, 0, 0, 20, 0.06); for (let i = 0; i < 6; i++) k.ball(0.23, '#fffdf6', Math.cos(i * 1.047) * 0.25, 0.46, Math.sin(i * 1.047) * 0.25); k.ball(0.3, W, 0, 0.56, 0).torus(0.38, 0.04, '#ff5a6e', 0, 0.12, 0, 0, Math.PI / 2, 0, 24); };
+const mic = k => k.cyl(0.075, 0.11, 0.62, '#5a3df0', 0, 0, 0, 0, 16, 0.03).cyl(0.17, 0.12, 0.09, '#ffd21f', 0, 0.6, 0, 0, 20, 0.02).ball(0.23, '#f4f0ff', 0, 0.83, 0).torus(0.232, 0.028, '#ff4fb8', 0, 0.83, 0, 0, Math.PI / 2, 0, 24).box(0.07, 0.12, 0.04, '#ff4fb8', 0, 0.3, 0.09, 0, 0.015);
 const lid = k => k.cyl(0.47, 0.4, 0.2, '#2a8f70').ball(0.12, '#2a8f70', 0, 0.25);
 const base = k => k.cyl(1, 1, 0.08, '#f6ead8', 0, 0, 0, 0, 40, 0.03).cyl(0.82, 0.82, 0.1, '#e3d3c4', 0, 0, 0, 0, 40, 0.03);
 
@@ -232,7 +232,7 @@ export const TYPES = {
   ferris: { f: ferris, r: 6.8, h: 22, pts: 260 }, wheel: { f: wheel, r: 9, h: 10, pts: 0 }, cabin: { f: cabin, r: 1, h: 2, pts: 0, tints: WALL },
   towerA: { f: towerA, r: 7.6, h: 43, pts: 300, tints: ['#ff9584', '#8fcaff', '#ffcb66', '#fff0d9'] }, towerB: { f: towerB, r: 7.4, h: 39, pts: 280, tints: ['#fff', '#ffb5cb', '#86d8cc'] }, towerC: { f: towerC, r: 7.6, h: 28, pts: 260, tints: ['#b3a5f5', '#86d8cc', '#ffac6b', '#ffb5cb'] },
   burger: { f: burger, r: 1, h: 1.6, pts: 0 }, icecone: { f: icecone, r: 0.8, h: 3, pts: 0 },
-  duck: { f: duck, r: 0.8, h: 1.7, pts: 0 }, tyre: { f: tyre, r: 0.8, h: 1.6, pts: 0 }, pot: { f: pot, r: 0.6, h: 1.8, pts: 0 }, donut: { f: donut, r: 1, h: 0.8, pts: 0 }, chef: { f: chef, r: 0.4, h: 1, pts: 0 }, lid: { f: lid, r: 0.5, h: 0.4, pts: 0 }, base: { f: base, r: 1, h: 0.1, pts: 0 },
+  duck: { f: duck, r: 0.8, h: 1.7, pts: 0 }, tyre: { f: tyre, r: 0.8, h: 1.6, pts: 0 }, pot: { f: pot, r: 0.6, h: 1.8, pts: 0 }, donut: { f: donut, r: 1, h: 0.8, pts: 0 }, mic: { f: mic, r: 0.4, h: 1, pts: 0 }, lid: { f: lid, r: 0.5, h: 0.4, pts: 0 }, base: { f: base, r: 1, h: 0.1, pts: 0 },
   boat: { f: boat, r: 3, h: 8, pts: 0, tints: WALL }, cloud: { f: cloud, r: 8, h: 4, pts: 0 }, balloon: { f: balloon, r: 5, h: 17, pts: 0, tints: ['#ff6b5a', '#ffc52e', '#4a9bff'] },
 };
 for (const T of Object.values(TYPES)) if (T.pts > 59) T.pts = Math.round(T.pts * 0.65); // 压住后期膨胀

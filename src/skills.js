@@ -14,11 +14,11 @@ const VEH = new Set(CATS.car);
 export class Skills {
   constructor(game, opt) {
     this.g = game; this.city = game.city; this.fx = game.fx; this.stage = opt.stage; this.sfx = opt.sfx || (() => { }); this.onAir = opt.onAir || (() => true); this.yaw = opt.yaw || (() => 0.6);
-    this.win = Math.max(T.WINDOW, (opt.delay || 0) + 3); this.voteT = Math.max(5, (opt.delay || 0) + 3);
+    this.win = Math.max(T.WINDOW, (opt.delay || 0) + 3);
     this.pend = new Map(); this.seen = new Set(); this.users = new Map(); this.cd = new Map(); this.open = []; this.no = 0; this.t = 0;
   }
   emit(k, d) { this.g.emit(k, d); }
-  dur(k) { return k === 'tour' ? GIFTS.tour.dur - 5 + this.voteT : k === 'gulp' ? this.win + 3 + BUFFS.gulp.T : GIFTS[k].dur; }
+  dur(k) { return k === 'gulp' ? this.win + 3 + BUFFS.gulp.T : GIFTS[k].dur; }
   touchUser(id) { this.users.set(id, this.t); }
   solo() { let n = 0; for (const t of this.users.values()) if (this.t - t <= T.SOLO) n++; return n <= 1; }
   // 冷却检查：可用则占用并返回 0，否则返回剩余秒数
@@ -45,7 +45,7 @@ export class Skills {
     const e = s.q.find(e => e.key === key); if (e) e.n += n; else s.q.push({ key, n, at: this.t + wait });
   }
   command(user, c) {
-    if (c.cmd === 'help') return this.help(user, c.n); if (c.cmd === 'vote') return this.vote(user, c.side); if (c.cmd === 'coup') return this.coup(user);
+    if (c.cmd === 'help') return this.help(user, c.n); if (c.cmd === 'hype') return this.hype(user); if (c.cmd === 'coup') return this.coup(user);
     const h = this.g.find(user.id); if (!h) return this.say(user, 'needJoin'); if (this.g.phase !== 'play') return;
     if (c.cmd === 'find') { const w = this.cool(user.id, 'find', T.FIND_CD); if (w) return this.say(user, 'cool', w); h.flash = 2.4; return this.emit('find', { hole: h }); }
     if (c.cmd === 'eat') return this.lock(h, c.cat);
@@ -259,25 +259,38 @@ export class Skills {
     };
     a.cancel = () => { for (const o of a.line) { free(o); this.city.release(o.it); } a.line = []; this.free(h); }; return a;
   }
-  tour(h) {
-    const V = this.voteT, a = { t: 0, votes: new Map(), n: 0, V, h }; let b = null, bd = 1e9; for (let i = 1; i < N; i++) for (let j = 1; j < N; j++) { const d = hyp(node(i) - h.x, node(j) - h.z); if (d < bd) { bd = d; b = [i, j]; } }
-    const y = this.yaw(), sx = Math.cos(y), sz = -Math.sin(y), axis = Math.abs(sx) >= Math.abs(sz) ? [Math.sign(sx), 0] : [0, Math.sign(sz)]; a.hub = [node(b[0]), node(b[1])];
-    a.ends = [-1, 1].map(s => [a.hub[0] + axis[0] * s * PITCH, a.hub[1] + axis[1] * s * PITCH]); a.lines = [this.stage.route([[h.x, h.z], a.hub], h.color), ...a.ends.map((e, i) => this.stage.route([a.hub, e], i ? '#ff8a2b' : '#1fc4d6'))];
-    a.food = s => { let n = 0; const [ex, ez] = a.ends[s]; for (const it of this.city.items) if (this.edible(h, it)) { const u = clamp(((it.x - a.hub[0]) * (ex - a.hub[0]) + (it.z - a.hub[1]) * (ez - a.hub[1])) / PITCH ** 2, 0, 1); if (hyp(it.x - a.hub[0] - (ex - a.hub[0]) * u, it.z - a.hub[1] - (ez - a.hub[1]) * u) < T.suck(h.r) * 1.5) n++; } return n; };
-    a.count = () => { const c = [0, 0]; for (const s of a.votes.values()) c[s]++; return c; };
-    a.hat = this.stage.wear(this.city, h, 'chef', 99, (u, dt, m) => { a.ht = (a.ht ?? 0) + (1 + a.n * 0.045 - (a.ht ?? 0)) * Math.min(1, dt * 9); const r = Math.min(1, a.t / 1.2); m.position.y = 0.42 - (1 - r) * 1.2; m.rotation.y = (1 - r) * 14; const f = clamp((a.t - V - 15) / 0.5, 0, 1); m.position.z = -1.05 + (f < 0.5 ? f : 0.5) * 0.9; m.position.y += f > 0.5 ? (f - 0.5) * 9 : -f * 0.3; m.scale.set(0.95, 0.95 * a.ht, 0.95); });
-    a.go = (tx, tz, left) => { const x = tx - h.x, z = tz - h.z, l = hyp(x, z), v = Math.min(l / Math.max(0.08, left), 40); h.ctl = l > 0.05 ? { x: x / l * v, z: z / l * v } : { x: 0, z: 0 }; };
+  // 全城蹦迪：黑洞原地开唱，四周跟着节拍扭；重拍把一圈东西弹上天，再落进洞里
+  party(h) {
+    const Q = T.PARTY, IN = 1.7, a = { t: 0, party: true, by: new Map(), crowd: 0, heat: 0.15, ph: 0, beat: -1, fly: [], late: [], n: 0 }; h.ctl = { x: 0, z: 0 }; h.party = a;
+    // 舞台选在附近食物最密的地方
+    const c = []; for (const [it, d] of this.near(h, 46)) if (d < 30 && it.pts && it.r * NEED <= h.r * 1.65) c.push(it); let bs = -1; a.x = h.x; a.z = h.z; for (const p of c) { let q = 0; for (const o of c) if (hyp(o.x - p.x, o.z - p.z) < 22) q += o.pts; q *= 1 - hyp(p.x - h.x, p.z - h.z) / 90; if (q > bs && !this.blocked(h, p.x, p.z, p)) { bs = q; a.x = p.x; a.z = p.z; } }
+    a.x0 = h.x; a.z0 = h.z; const e0 = h.eaten; this.sfx('box', h);
+    a.mic = this.stage.wear(this.city, h, 'mic', 99, (u, dt, m) => { const r = out(Math.min(1, a.t / 0.9)), w = Math.sin(a.ph * Math.PI); m.position.set(0.5, 0.05 + (1 - r) * 3, -0.62); m.rotation.set(-0.35, h.face.rotation.y * 0, 0.42 + w * 0.16); m.scale.setScalar(a.boomed ? Math.max(0.01, 1 - (a.t - a.boomed) * 4) : 0.95 * r); });
+    a.lights = this.stage.disco(a, h);
+    a.hype = user => { const t = a.by.get(user.id); if (t && this.t - t < Q.hypeCd) return false; a.by.set(user.id, this.t); let n = 0; for (const x of this.users.values()) if (this.t - x <= T.SOLO) n++; a.crowd = Math.min(0.85, a.crowd + 1 / clamp(n * 0.9, 7, 40)); const o = this.g.find(user.id); if (o) { o.flash = 0.6; o.chomp = 1; } this.sfx('hop', null, a.by.size % 6); return true; };
+    const jump = (n, R, big) => { const l = []; for (const [it, d] of this.near(h, R)) if (!it.linked && d > h.r * 0.6 && it.pts && this.edible(h, it)) l.push([it, big ? it.pts : it.pts * (0.4 + Math.random()) - d * 0.3]); l.sort((p, q) => q[1] - p[1]); l.slice(0, n).forEach(([it], i) => { this.city.hold(it); const an = Math.random() * 6.283, r = h.r * 0.4 * Math.random(); a.fly.push({ it, t: -i * (big ? 0.05 : 0.03), T: 1.15 + Math.random() * 0.35, x: it.x, z: it.z, dx: Math.cos(an) * r, dz: Math.sin(an) * r, H: 11 + h.r * 0.9 + a.heat * 6 + Math.random() * 5, sp: (Math.random() - 0.5) * 9, k: Math.random() * 6 }); }); return Math.min(n, l.length); };
     a.step = dt => {
-      a.t += dt; const t = a.t; if (t < 1.2) h.ctl = { x: 0, z: 0 }; else if (t < V) a.go(...a.hub, V - 0.4 - t);
-      if (t >= V && a.side == null) { const c = a.count(); if (c[0] !== c[1]) a.side = c[0] > c[1] ? 0 : 1; else { const f = [a.food(0), a.food(1)]; a.side = f[1] > f[0] ? 1 : 0; }
-        const s = a.side ? 1 : -1; let p = [b[0] + axis[0] * s, b[1] + axis[1] * s], d = [axis[0] * s, axis[1] * s]; a.path = [p]; while (a.path.length < 6) { const o = [d, [-d[1], d[0]], [d[1], -d[0]]].filter(q => p[0] + q[0] >= 0 && p[0] + q[0] <= N && p[1] + q[1] >= 0 && p[1] + q[1] <= N); d = o[a.path.length % 2 && o.length > 1 ? 1 + Math.floor(Math.random() * (o.length - 1)) : 0]; p = [p[0] + d[0], p[1] + d[1]]; a.path.push(p); } a.path = a.path.map(q => [node(q[0]), node(q[1])]); a.lines.push(this.stage.route(a.path, h.color)); a.e0 = h.eaten; this.buff(h, 'tour'); this.stage.kill(a.lines[0]); this.stage.kill(a.lines[2 - a.side]); this.sfx('bell', h); this.emit('tourGo', { hole: h, side: a.side, c }); }
-      if (a.side != null) { const v = 13 + h.r * 0.5, q = a.path[0]; if (hyp(q[0] - h.x, q[1] - h.z) < 1.5 && a.path.length > 1) a.path.shift(); const [x, z] = a.path[0]; a.go(x, z, Math.max(0.1, hyp(x - h.x, z - h.z) / v)); a.n = Math.min(16, h.eaten - a.e0); }
-      return t >= V + 15.5;
+      a.t += dt; const t = a.t, dance = t > IN && !a.end; h.ctl = { x: 0, z: 0 }; h.look = null;
+      if (t < IN) { const u = ease(clamp((t - 0.2) / 1.1, 0, 1)); h.x = a.x0 + (a.x - a.x0) * u; h.z = a.z0 + (a.z - a.z0) * u; h.mood = 'wide'; h.sqT.x = 1 + Math.sin(t * 13) * 0.1; h.sqT.z = 1 - Math.sin(t * 13) * 0.1; a.night = t / IN; }
+      else if (!a.on) { a.on = true; this.buff(h, 'party'); }
+      a.crowd = Math.max(0, a.crowd - dt * 0.045); a.heat = Math.min(1, 0.15 + clamp((t - IN) / 14, 0, 1) * 0.3 + a.crowd); a.range = Math.min(80, Q.range[0] + h.r + Math.max(0, t - IN) * Q.range[1]);
+      if (dance) {
+        a.ph += dt / (Q.beat[0] + (Q.beat[1] - Q.beat[0]) * a.heat); const b = Math.floor(a.ph), f = a.ph - b, w = Math.sin(a.ph * Math.PI), hit = Math.exp(-f * 5);
+        h.sqT.x = 1 + w * 0.09 + hit * 0.08; h.sqT.z = 1 - w * 0.09 + hit * 0.08; h.fat = hit * 0.35; h.up = [Math.max(0, w) * 0.14, Math.max(0, -w) * 0.14]; h.mood = b % 8 > 5 ? 'shut' : 'star';
+        if (b !== a.beat) { a.beat = b; this.sfx('beat', h, b % 16); if (b % 2 === 0) { a.n += jump(Math.round(Q.hop[0] + (Q.hop[1] - Q.hop[0]) * a.heat), a.range); this.stage.wave(h, h.r, a.range, 0.5, ['#ff4fb8', '#ffd93b', '#3fe0ff', '#7dff8a'][b / 2 % 4]); h.chomp = 0.7; } }
+        if (t > IN + Q.time) { a.end = t; a.night = 1; h.mood = 'shut'; this.sfx('note', h); }
+      } else if (a.end) { // 长音：越唱越胀，话筒唱爆，一圈楼一起起飞
+        const u = (t - a.end) / 0.9; if (u < 1) { h.sqT.x = h.sqT.z = 1 + 0.2 * u + Math.sin(t * 60) * 0.03; h.fat = u * 0.8; } else if (!a.boomed) { a.boomed = t; h.fat = 0; h.sqT = { x: 1, z: 1 }; h.mood = 'wide'; h.up = [0.1, 0.1]; a.n += jump(Q.finale, a.range + 12, true); this.sfx('nova', h); for (let k = 0; k < 4; k++) this.stage.wave(h, h.r, a.range * (0.7 + k * 0.25), 0.6 + k * 0.15, ['#ffffff', '#ff4fb8', '#ffd93b', '#3fe0ff'][k]); ['#ff4fb8', '#ffd93b', '#3fe0ff'].forEach(c => this.fx.burst(h.x, 3, h.z, c, 34, 2.4 + h.r * 0.15)); this.emit('partyBoom', { hole: h }); }
+        a.night = a.boomed ? clamp(1 - (t - a.boomed - 0.8) / 1, 0, 1) : 1;
+      }
+      a.fly = a.fly.filter(o => { o.t += dt; if (o.t < 0) return true; const { it } = o, u = Math.min(1, o.t / o.T), e = ease(clamp((u - 0.12) / 0.88, 0, 1)); it.x = o.x + (h.x + o.dx - o.x) * e; it.z = o.z + (h.z + o.dz - o.z) * e; it.lift = 4 * o.H * u * (1 - u); it.sy = 1 + Math.sin(u * 6.283) * 0.12; it.rot += o.sp * dt; it.tiltX = Math.sin(o.k + u * 5) * 0.55 * u; it.tiltZ = Math.cos(o.k + u * 5) * 0.55 * u; it.dirty = true; if (u < 1) return true; it.sy = 1; this.g.swallow(h, it); return false; });
+      if (a.boomed && !a.fly.length && t > a.boomed + 1.6) { for (const id of a.by.keys()) { const o = this.g.find(id); if (o && o !== h) for (let i = 0; i < Q.snack; i++) this.food(o, ['donut', 'burger', 'icecone'], Math.round(12 + o.score * 0.03)); } this.emit('partyEnd', { hole: h, n: a.n, by: a.by.size }); return true; }
     };
-    a.cancel = () => { a.lines.forEach(l => this.stage.kill(l)); this.stage.kill(a.hat); this.free(h); a.over = true; }; h.tour = a; return a;
+    a.cancel = () => { for (const o of a.fly) this.city.release(o.it); a.fly = []; this.stage.kill(a.mic); this.stage.kill(a.lights); h.up = [0, 0]; if (h.party === a) h.party = null; this.free(h); }; return a;
   }
-  vote(user, side) { let ok = 0; for (const h of this.g.holes) { const a = h.sk?.on.main; if (a?.votes && a.side == null) { a.votes.set(user.id, side); ok = 1; } } if (!ok) this.say(user, 'noVote'); else this.emit('voted', { user, side }); }
-  // 超级黑洞：坍缩蓄力 → 爆开变成街区大小 → 高速横扫，整条街被卷上天 → 缩回原形
+  parties() { return this.g.holes.filter(h => !h.dead && h.party).map(h => h.party); }
+  // 「嗨」也是日常招呼：没有派对时不打扰
+  hype(user) { for (const a of this.parties()) if (!a.boomed && a.hype(user)) this.emit('hyped', { user }); }
   super(h) {
     const Q = T.SUPER, C = 1.8, a = { t: 0, sup: true, fly: [], plan: 0, r0: h.r, wv: 0, k: 0 }; this.sfx('charge', h); h.dye = 'cosmic';
     const L = EDGE - 3, cell = k => -HALF + ROAD + BLOCK / 2 + k * PITCH;
@@ -327,13 +340,13 @@ export class Skills {
     for (const h of this.g.holes) {
       const s = h.sk; if (!s) continue; if (h.dead) { this.clear(h, true); continue; } if (!play) continue;
       this.stepBuffs(h, s, dt); if (s.jobs) for (const j of [...s.jobs]) if (j.step(dt)) s.jobs.splice(s.jobs.indexOf(j), 1);
-      if (s.go) { const g = s.go; g.t += dt; const u = Math.min(1, g.t / 0.9), d = hyp(g.it.x - h.x, g.it.z - h.z), stop = h.r * 0.55 + g.it.r * 0.6; h.look = g.it; const v = d > stop ? Math.min(60, (d - stop) / Math.max(0.05, 0.9 - g.t) + 3) : 0; h.ctl = { x: (g.it.x - h.x) / (d || 1) * v, z: (g.it.z - h.z) / (d || 1) * v }; if (d <= stop + 0.3 || g.t > 1.6) { s.go = null; h.noEat = !!s.on.main && !(s.on.main.votes && s.on.main.side == null); h.look = null; this.city.release(g.it); this.start(h, g.it, 'gift'); } }
+      if (s.go) { const g = s.go; g.t += dt; const u = Math.min(1, g.t / 0.9), d = hyp(g.it.x - h.x, g.it.z - h.z), stop = h.r * 0.55 + g.it.r * 0.6; h.look = g.it; const v = d > stop ? Math.min(60, (d - stop) / Math.max(0.05, 0.9 - g.t) + 3) : 0; h.ctl = { x: (g.it.x - h.x) / (d || 1) * v, z: (g.it.z - h.z) / (d || 1) * v }; if (d <= stop + 0.3 || g.t > 1.6) { s.go = null; h.noEat = !!s.on.main; h.look = null; this.city.release(g.it); this.start(h, g.it, 'gift'); } }
       if (s.ch) this.stepCh(s.ch, dt); const stuck = !!(s.ch || s.go);
       for (const lane in s.on) { const a = s.on[lane]; if (!a || (stuck && lane !== 'twin')) continue; if (a.step(dt)) { a.cancel(); s.on[lane] = null; } }
       for (const e of [...s.q]) {
         const G = GIFTS[e.key]; if (this.t < e.at) continue; if (this.g.time < this.dur(e.key) + 0.4) { s.q.splice(s.q.indexOf(e), 1); this.stash(h.user, e.key, e.n); this.say(h.user, 'giftNext', e.key); continue; }
         if (!e.go && !(e.key === 'gulp' && s.ch) && !this.onAir(h) && this.t - e.at < 2.4) continue; e.go = true; s.rec ||= { tr: h.tr, n: h.eaten };
-        if (e.key === 'gulp') { if (s.go || h.air || s.on.main?.sup || s.on.main?.t < 0.1 || !this.gulp(h)) continue; this.sfx('gift', h); if (--e.n <= 0) s.q.splice(s.q.indexOf(e), 1); continue; }
+        if (e.key === 'gulp') { if (s.go || h.air || s.on.main?.sup || s.on.main?.party || s.on.main?.t < 0.1 || !this.gulp(h)) continue; this.sfx('gift', h); if (--e.n <= 0) s.q.splice(s.q.indexOf(e), 1); continue; }
         if (s.on[G.lane] || h.air || (stuck && G.lane !== 'twin')) continue; this.sfx('gift', h);
         if (e.key === 'tongue') { s.on.tongue = this.tongue(h, e.n * T.GRABS); e.n = 0; } else { s.on[G.lane] = this[e.key](h); e.n--; } this.emit('cast', { hole: h, key: e.key }); if (e.n <= 0) s.q.splice(s.q.indexOf(e), 1);
       }
@@ -346,7 +359,7 @@ export class Skills {
     stage.update(dt);
   }
   // 当前正在演出的技能（给名牌显示）
-  showing(h) { const s = h.sk; if (!s) return null; const r = { q: s.q }; if (s.ch?.kind === 'gift' || s.go) r.key = 'gulp'; else for (const [l, k] of [['main', null], ['twin', 'twin'], ['tongue', 'tongue']]) if (s.on[l]) { r.key = k || (s.on.main.votes ? 'tour' : s.on.main.sup ? 'super' : s.on.main.love ? 'boom' : 'dash'); break; } const bf = (s.bufs || []).filter(b => b.key !== 'dash').sort((a, b) => GIFTS[b.key].cost - GIFTS[a.key].cost)[0]; if (bf && (!r.key || r.key === bf.key || GIFTS[bf.key].cost >= GIFTS[r.key].cost)) { r.key = bf.key; r.left = bf.t; r.u = bf.t / bf.T; } if (!r.key && s.q[0]) r.key = s.q[0].key; r.n = s.q.reduce((n, e) => n + (e.key === r.key ? e.n : 0), 0) + (r.key === 'tongue' && s.on.tongue ? s.on.tongue.n : 0); return r.key ? r : null; }
+  showing(h) { const s = h.sk; if (!s) return null; const r = { q: s.q }; if (s.ch?.kind === 'gift' || s.go) r.key = 'gulp'; else for (const [l, k] of [['main', null], ['twin', 'twin'], ['tongue', 'tongue']]) if (s.on[l]) { r.key = k || (s.on.main.party ? 'party' : s.on.main.sup ? 'super' : s.on.main.love ? 'boom' : 'dash'); break; } const bf = (s.bufs || []).filter(b => b.key !== 'dash').sort((a, b) => GIFTS[b.key].cost - GIFTS[a.key].cost)[0]; if (bf && (!r.key || r.key === bf.key || GIFTS[bf.key].cost >= GIFTS[r.key].cost)) { r.key = bf.key; r.left = bf.t; r.u = bf.t / bf.T; } if (!r.key && s.q[0]) r.key = s.q[0].key; r.n = s.q.reduce((n, e) => n + (e.key === r.key ? e.n : 0), 0) + (r.key === 'tongue' && s.on.tongue ? s.on.tongue.n : 0); return r.key ? r : null; }
   // 撤下某个黑洞的全部技能；out：被吞出局，未执行的礼物留到重新加入
   clear(h, out) {
     const s = h.sk; if (!s) return; for (const j of s.jobs || []) { if (j.it) this.city.release(j.it); j.off?.(); } s.jobs = []; if (s.go) this.city.release(s.go.it); s.go = null;

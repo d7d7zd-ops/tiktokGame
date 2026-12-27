@@ -34,6 +34,7 @@ const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'gift') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, GIFTS[d.key].hold + (d.key === 'tongue' ? Math.min(12, d.n * 0.75) : 0), 4 + GIFTS[d.key].cost / 1000);
   if (type === 'slam' && d.hole === dir.focus) dir.shake = 1;
   if (type === 'dethrone' && d.hole === dir.focus) dir.shake = 1;
+  if (type === 'partyBoom' && d.hole === dir.focus) dir.shake = 1;
   if (type === 'super' && d.hole === dir.focus) dir.shake = 1.4;
   if (type === 'challenge') dir.want({ type: 'follow', hole: d.ch.h, tag: 'player' }, d.ch.left + 3, d.ch.kind === 'gift' || d.ch.h.user.demo === false ? 4 : 2);
   if (type === 'chWin' && d.ch.h === dir.focus) dir.shake = 0.7;
@@ -50,10 +51,10 @@ if (Q.get('ws')) connect(Q.get('ws'), e => { e.user.demo = false; game.handle(e)
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: low ? 2 : 4, stencilBuffer: true });
 const composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera));
 if (!low) composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.5, 1.0)); composer.addPass(new OutputPass());
-const lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2() }, uTilt: { value: 1 }, uHole: { value: new THREE.Vector4() } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',
-  fragmentShader: `varying vec2 v; uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uTilt; uniform vec4 uHole;
+const lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2() }, uTilt: { value: 1 }, uHole: { value: new THREE.Vector4() }, uNight: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',
+  fragmentShader: `varying vec2 v; uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uTilt; uniform vec4 uHole; uniform float uNight;
   void main(){ vec2 s=v; float dim=0.;
-    if(uHole.w>0.){ vec2 asp=vec2(uPx.x/uPx.y,1.36), d=(v-uHole.xy)*asp; vec2 q=d/uHole.z; float r=length(q), face=smoothstep(.1,.5,q.y)*(1.-smoothstep(.85,1.25,abs(q.x))), k=(1.-face)*uHole.w*smoothstep(1.02,1.35,r)*exp(-(r-1.)*1.5), a=k*.62; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d*(1.-k*.16); s=uHole.xy+d/asp; dim=uHole.w*smoothstep(1.2,3.2,r); } // 引力透镜：洞边画面被拧弯，避开脸
+    if(uHole.w+uNight>0.){ vec2 asp=vec2(uPx.x/uPx.y,1.36), d=(v-uHole.xy)*asp; vec2 q=d/uHole.z; float r=length(q), face=smoothstep(.1,.5,q.y)*(1.-smoothstep(.85,1.25,abs(q.x))), k=(1.-face)*uHole.w*smoothstep(1.02,1.35,r)*exp(-(r-1.)*1.5), a=k*.62; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d*(1.-k*.16); s=uHole.xy+d/asp; dim=max(uHole.w,uNight*.9)*smoothstep(1.2,3.2,r); } // 引力透镜：洞边画面被拧弯，避开脸
     float y=v.y-.52, k=smoothstep(.20,.55,abs(y))*uTilt; vec3 c=vec3(0.); float n=0.;
     if(k>.01){ for(int i=0;i<20;i++){ float a=float(i)*2.39996, r=sqrt((float(i)+.5)/20.)*k*uPx.y*.0062; c+=texture2D(tDiffuse,s+vec2(cos(a),sin(a))*r/uPx).rgb; n+=1.; } c/=n; } else c=texture2D(tDiffuse,s).rgb;
     float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.1); c=mix(c,c*c*(3.-2.*c),.22);
@@ -73,11 +74,11 @@ function placeSun() {
 function step(dt) { bots?.update(dt); game.step(dt, dir.pose.yaw); city.update(dt, game.holes.concat(game.skills.extras())); fx.update(dt); dir.update(dt, game); }
 function draw(dt) {
   placeSun(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); city.sync(frustum);
-  const h = dir.focus, hl = lens.uniforms.uHole.value; hl.w = 0; if (h && !h.dead) { foc.set(h.x, 0.5, h.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (h.r * 1.5 + 2.2) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - h.r * 0.6); if (h.lens) hl.set(foc.x * 0.5 + 0.5, foc.y * 0.5 + 0.5, Math.max(h.r, 3) * 1.08 / (z * Math.tan(camera.fov * Math.PI / 360)) * 0.5, h.lens * (dir.k < 1 ? dir.k : 1)); } else U.uFocus.value.z = 0;
+  const h = dir.focus, hl = lens.uniforms.uHole.value; hl.w = lens.uniforms.uNight.value = 0; if (h && !h.dead) { foc.set(h.x, 0.5, h.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (h.r * 1.5 + 2.2) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - h.r * 0.6); lens.uniforms.uNight.value = h.party ? (h.party.night || 0) * Math.min(1, dir.k) : 0; if (h.lens || h.party) hl.set(foc.x * 0.5 + 0.5, foc.y * 0.5 + 0.5, Math.max(h.r, 3) * 1.08 / (z * Math.tan(camera.fov * Math.PI / 360)) * 0.5, h.lens * (dir.k < 1 ? dir.k : 1)); } else U.uFocus.value.z = 0;
   lens.uniforms.uTilt.value = dir.pose.dist > 300 ? 0.55 : 1; hud.update(dt, game, camera, W, H, dir); composer.render(dt);
 }
 { // 预热礼物道具的模型与着色器，避免首次送礼卡顿
-  const w = ['duck', 'tyre', 'pot', 'donut', 'chef', 'lid', 'lamp', 'cone', 'base', 'houseA', 'houseB', 'shopDonut', 'shopBurger', 'shopCafe', 'aptB', 'tree', 'pine', 'blossom', 'clock', 'burger', 'icecone'].map(t => city.prop(t, 0, 0, { y: -400 })); draw(0); w.forEach(p => city.drop(p)); city.props = [];
+  const w = ['duck', 'tyre', 'pot', 'donut', 'mic', 'lid', 'lamp', 'cone', 'base', 'houseA', 'houseB', 'shopDonut', 'shopBurger', 'shopCafe', 'aptB', 'tree', 'pine', 'blossom', 'clock', 'burger', 'icecone'].map(t => city.prop(t, 0, 0, { y: -400 })); draw(0); w.forEach(p => city.drop(p)); city.props = [];
 }
 const clock = new THREE.Clock(); let auto = Q.get('manual') !== '1';
 renderer.setAnimationLoop(() => { const dt = Math.min(0.05, clock.getDelta()); if (auto) { step(dt); draw(dt); } });
@@ -87,10 +88,10 @@ document.getElementById('load')?.remove();
 const $ = id => document.getElementById(id), form = $('sim'), me = () => { const u = makeUser(form.elements.who.value.trim() || '小测试'); u.demo = false; return u; };
 const chat = (text, u = me()) => game.handle({ type: 'chat', user: u, text }); let guest = 1;
 form.addEventListener('submit', e => { e.preventDefault(); chat(form.elements.say.value); });
-for (const c of ['加入', '找我', '吃灯', '吃车', '吃泉', '爆吸', '走左', '走右', '推翻']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => chat(c); $('cmds').append(b); }
+for (const c of ['加入', '找我', '吃灯', '吃车', '吃泉', '爆吸', '嗨', '推翻']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => chat(c); $('cmds').append(b); }
 for (const k in GIFTS) { const b = document.createElement('button'), i = document.createElement('img'), s = document.createElement('span'); i.src = icon(k); i.alt = ''; s.textContent = GIFTS[k].zh; b.title = `${GIFTS[k].gift} · ${GIFTS[k].cost} 钻`; b.append(i, s); b.onclick = () => { const u = me(); if (!game.find(u.id)) chat('加入', u); game.handle({ type: 'gift', user: u, gift: k, count: +$('combo').value }); }; $('gifts').append(b); }
-// 换一位观众来帮当前挑战 / 推翻 / 投票
-$('guest').onclick = () => { const u = makeUser('热心路人' + guest++), c = game.skills.open.filter(c => c.phase === 'in' || c.phase === 'wait').sort((a, b) => (b.h === dir.focus) - (a.h === dir.focus))[0]; if (c) chat('帮' + c.no, u); else if (game.skills.kings().length) chat('推翻', u); else chat(Math.random() < 0.5 ? '走左' : '走右', u); };
+// 换一位观众来帮当前挑战 / 推翻 / 蹦迪
+$('guest').onclick = () => { const u = makeUser('热心路人' + guest++), c = game.skills.open.filter(c => c.phase === 'in' || c.phase === 'wait').sort((a, b) => (b.h === dir.focus) - (a.h === dir.focus))[0]; if (c) chat('帮' + c.no, u); else if (game.skills.kings().length) chat('推翻', u); else chat('嗨', u); };
 $('scene').onclick = () => { // 摆好“喷泉差一口”的演示现场
   const u = me(), h = game.find(u.id) || game.join(u); if (!h) return; const f = city.items.filter(i => i.type === 'fountain' && i.state === 0).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; if (!f || h.sk?.ch) return; h.score = 131; h.tr = f.r * 1.06 / 1.16; h.x = f.x - 9; h.z = f.z + 3; h.pref = 'fountain'; dir.cut({ type: 'follow', hole: h, tag: 'player', pr: 4 }, 14); game.handle({ type: 'gift', user: u, gift: 'gulp', count: 1 }); };
 if (bots) { $('helpers').onchange = e => { bots.helpers = e.target.checked; }; $('spend').onchange = e => { bots.spend = e.target.checked; }; }

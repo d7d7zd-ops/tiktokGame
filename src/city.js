@@ -19,7 +19,7 @@ function rr(w, d, r) { const s = new THREE.Shape(), x = -w / 2, y = -d / 2; s.mo
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _ax = new THREE.Vector3(), _c = new THREE.Color(), _sp = new THREE.Sphere();
 
 export class City {
-  constructor(scene, seed = 7) {
+  constructor(scene, seed = 7) { this.parties = [];
     this.scene = scene; this.rand = rng(seed); this.items = []; this.cars = []; this.peds = []; this.byType = {}; this.t = 0;
     this.buildGround(); this.layout(); this.traffic(); this.decor(); this.instantiate();
   }
@@ -171,6 +171,7 @@ export class City {
       u.x = p.x; u.z = p.z; u.y = p.y; u.hop = p.hop; u.rot = p.rot; u.tiltZ = p.tiltZ; u.sx = u.sy = Math.min(1, l.t * 7, 0.1 + (1 - l.t) * 6); u.dirty = true;
       if (l.t >= 1) { p.leap = null; u.state = GONE; } return;
     }
+    const pa = this.parties.length && this.dancer(p.x, p.z); if (pa && holes.every(h => h.dead || Math.hypot(p.x - h.x, p.z - h.z) > h.r + 5)) { const w = Math.sin(pa.ph * Math.PI + p.ph * 0.2); p.hop = Math.abs(w) * (0.5 + pa.heat * 0.9); p.tiltZ = w * 0.25; p.rot += dt * (p.sp > 1.7 ? 5 : -5) * pa.heat; p.dirty = true; return; }
     let ax = 0, az = 0; for (const h of holes) { if (h.dead) continue; const x = p.x - h.x, z = p.z - h.z, d = Math.hypot(x, z), rr = h.r + 5; if (d < rr && d > 0.01) { ax += x / d * (1 - d / rr); az += z / d * (1 - d / rr); } }
     let sp = p.sp; const l = Math.hypot(ax, az);
     if (l > 0.02) { ax /= l; az /= l; sp = 4.4; p.panic = 1; }
@@ -212,15 +213,20 @@ export class City {
   drop(p) { p.state = GONE; this.scene.remove(p.mesh); }
   // 释放预留：放回原处，不结算
   release(it) { if (it.prop) return this.drop(it); if (it.state !== HELD) return; it.state = IDLE; it.tiltX = it.tiltZ = it.drop = it.ox2 = it.oz2 = 0; it.lift = 0; it.sx = it.sy = 1; if (it.keep) { it.x = it.keep[0]; it.z = it.keep[1]; it.rot = it.keep[2]; } it.dirty = true; }
-  hold(it) { it.keep = [it.x, it.z, it.rot]; it.state = HELD; it.wob = 0; it.dirty = true; }
+  hold(it) { if (it.dn) this.still(it); it.keep = [it.x, it.z, it.rot]; it.state = HELD; it.wob = 0; it.dirty = true; }
+
+  // 全城蹦迪：范围内的物件跟着节拍扭
+  dancer(x, z) { for (const a of this.parties) if (a.ph && a.range && !a.boomed && Math.hypot(x - a.x, z - a.z) < a.range + 14) return a; return null; }
+  still(it) { it.dn = false; it.tiltX = it.tiltZ = it.hop = 0; it.sx = it.sy = 1; it.dirty = true; }
+  groove(it, a) { it.dn = true; const s = it.id0 ??= (Math.round(it.hx * 7 + it.hz * 13) & 1) ? 1 : -1, w = Math.sin(a.ph * Math.PI) * s, k = (0.5 + a.heat * 0.7) * Math.min(0.2, 1.5 / Math.max(it.h, 3) + 0.035), b = Math.abs(w); it.tiltZ = w * k; it.tiltX = Math.sin(a.ph * Math.PI / 2) * k * 0.4; it.sy = 0.95 + b * (0.08 + a.heat * 0.05); it.sx = 1.03 - b * 0.05; it.hop = b * b * (0.15 + a.heat * 0.5); it.dirty = true; }
 
   /* 被黑洞吃掉 */
-  eat(it, hole) { it.x += it.ox2 || 0; it.z += it.oz2 || 0; it.ox2 = it.oz2 = 0; it.state = FALL; it.t = 0; it.vy = 0; it.hole = hole; it.ox = it.x - hole.x; it.oz = it.z - hole.z; it.rad = hole.r; it.quick = !!hole.giant; it.ang = Math.atan2(it.oz, it.ox); it.spin = (Math.random() - 0.5) * 3; it.drop = (it.drop || 0) - (it.lift || 0); it.lift = 0; if (it.linked) for (const l of it.linked) { l.state = GONE; } }
+  eat(it, hole) { if (it.dn) this.still(it); it.x += it.ox2 || 0; it.z += it.oz2 || 0; it.ox2 = it.oz2 = 0; it.state = FALL; it.t = 0; it.vy = 0; it.hole = hole; it.ox = it.x - hole.x; it.oz = it.z - hole.z; it.rad = hole.r; it.quick = !!hole.giant; it.ang = Math.atan2(it.oz, it.ox); it.spin = (Math.random() - 0.5) * 3; it.drop = (it.drop || 0) - (it.lift || 0); it.lift = 0; if (it.linked) for (const l of it.linked) { l.state = GONE; } }
   regrow(it) { it.big = 1; it.ox2 = it.oz2 = it.lift = 0; it.state = POP; it.t = 0; it.x = it.hx; it.z = it.hz; it.rot = it.hrot; it.tiltX = it.tiltZ = 0; it.drop = 0; it.dirty = true; if (this.cars.includes(it)) { if (it.turn) [it.dx, it.dz] = it.turn; this.seg(it); it.u = Math.random() * it.len; it.v = 0; } if (it.linked) for (const l of it.linked) { l.state = POP; l.t = 0; l.dirty = true; } }
   reset() { for (const it of this.items) if (it.state !== IDLE && !it.parent) this.regrow(it); }
 
   update(dt, holes) {
-    this.t += dt; U.uTime.value += dt;
+    this.t += dt; U.uTime.value += dt; this.parties = holes.filter(h => !h.dead && h.party).map(h => h.party);
     for (const c of this.cars) if (c.state === IDLE) this.moveCar(c, dt);
     for (const p of this.peds) if (p.state === IDLE) this.movePed(p, dt, holes);
     const R = 9, sp = this.t * 0.16;
@@ -229,6 +235,7 @@ export class City {
     if (this.props) { for (const p of this.props) if (p.state === FALL) this.fall(p, dt); this.props = this.props.filter(p => { if (p.state === GONE) this.scene.remove(p.mesh); return p.state !== GONE; }); }
     for (const it of this.items) {
       if (it.state === FALL) this.fall(it, dt);
+      else if (it.state === IDLE && (it.dn || this.parties.length) && it.solid && !it.linked && !it.parent && !it.person) { const a = this.parties.length ? this.dancer(it.x, it.z) : null; if (a) this.groove(it, a); else if (it.dn) this.still(it); }
 
       else if (it.state === GONE && !it.parent) {
         it.t -= dt; if (it.t < 0) { if (holes.every(h => Math.hypot(h.x - it.hx, h.z - it.hz) > h.r + it.r + 5)) this.regrow(it); else it.t = 4; }
