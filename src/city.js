@@ -104,7 +104,7 @@ export class City {
       for (const s of [-1, 1]) for (const u of [-10, 0, 10]) { A('lamp', u, s * E, s > 0 ? -PI / 2 : PI / 2); A('lamp', s * E, u, s > 0 ? 0 : PI); }
       for (const [x, y, r] of [[-1, 1, PI], [1, -1, 0]]) A('signal', x * 15.4, y * 15.4, r);
       for (let q = 0; q < 7; q++) { const s = R() < 0.5 ? -1 : 1, u = (R() - 0.5) * 26, a = R() < 0.5; A(pick(['hydrant', 'bin', 'mailbox', 'flower', 'cone', 'flower']), a ? u : s * E, a ? s * E : u, a ? (s > 0 ? 0 : PI) : s * PI / 2); }
-      for (let q = 0; q < 9; q++) { const s = R() < 0.5 ? -1 : 1, u = (R() - 0.5) * 30, a = R() < 0.5; const p = A(pick(['person', 'person2']), a ? u : s * 15.6, a ? s * 15.6 : u); Object.assign(p, { cx, cz, dir: R() < 0.5 ? 1 : -1, corner: R() * 4 | 0, sp: 1.3 + R() * 0.9, ph: R() * 9 }); this.peds.push(p); }
+      for (let q = 0; q < 9; q++) { const s = R() < 0.5 ? -1 : 1, u = (R() - 0.5) * 30, a = R() < 0.5; const p = A(pick(['person', 'person2']), a ? u : s * 15.6, a ? s * 15.6 : u); Object.assign(p, { cx, cz, dir: R() < 0.5 ? 1 : -1, corner: R() * 4 | 0, sp: 1.3 + R() * 0.9, ph: R() * 9 }); this.addPed(p); }
     }
     // 路面施工锥桶
     for (let q = 0; q < 14; q++) { const x = rc(1 + (R() * 5 | 0)) + (R() - 0.5) * 2, z = bc(R() * N | 0); for (let i = 0; i < 4; i++) this.add('cone', x + (i % 2) * 1.3, z + i * 1.2, 0, { y: 0 }); }
@@ -113,7 +113,7 @@ export class City {
       const s = R() < 0.5 ? -1 : 1, u = (R() - 0.5) * 2 * (HALF + 2), d = HALF + 5 + R() * 11; const [x, z] = R() < 0.5 ? [u, s * d] : [s * d, u];
       const t = pick(['palm', 'palm', 'parasol', 'lounger', 'lounger', 'bush', 'person2']);
       if (this.items.some(o => Math.abs(o.x - x) < o.r + 1.6 && Math.abs(o.z - z) < o.r + 1.6)) continue;
-      this.add(t, x, z, t === 'lounger' ? (Math.abs(x) > Math.abs(z) ? (x > 0 ? PI / 2 : -PI / 2) : (z > 0 ? 0 : PI)) : R() * 6, { y: -0.06, s: 0.9 + R() * 0.3 });
+      const b = this.add(t, x, z, t === 'lounger' ? (Math.abs(x) > Math.abs(z) ? (x > 0 ? PI / 2 : -PI / 2) : (z > 0 ? 0 : PI)) : R() * 6, { y: -0.06, s: 0.9 + R() * 0.3 }); if (t === 'person2') { Object.assign(b, { stay: 1, sp: 1.5, ph: R() * 9 }); this.addPed(b); }
     }
   }
 
@@ -150,11 +150,30 @@ export class City {
     else { c.x = c.p0[0] + c.dx * c.u; c.z = c.p0[1] + c.dz * c.u; fx = c.dx; fz = c.dz; }
     c.fx = fx; c.fz = fz; c.rot = Math.atan2(fx, fz); c.sy = 1 + Math.sin(this.t * 14 + c.sp * 9) * 0.012; c.dirty = true;
   }
+  addPed(p) { p.person = 1; p.brolly = this.add('brolly', p.x, p.z, 0, { solid: false, parent: p }); p.brolly.state = GONE; this.peds.push(p); }
+  // 找一个不在洞里、不在楼里、不在海里的落脚点
+  safeSpot(p, h, holes) {
+    const a0 = Math.atan2(p.z - h.z, p.x - h.x); let best = null, bs = -1e9;
+    for (let i = 0; i < 24; i++) {
+      const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.262, d = h.r + 5 + (i % 3) * 2, x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; let s = -i * 0.25 - (Math.cos(a) * h.vx + Math.sin(a) * h.vz) * 0.4;
+      if (Math.abs(x) > EDGE - 5 || Math.abs(z) > EDGE - 5) s -= 1000; for (const o of holes) if (!o.dead && Math.hypot(o.x - x, o.z - z) < o.r + 2) s -= 500;
+      for (const o of this.items) if (o.solid && o.h > 6 && o.state !== GONE && Math.abs(o.x - x) < o.r + 0.5 && Math.abs(o.z - z) < o.r + 0.5) { s -= 50; break; }
+      if (s > bs) { bs = s; best = [x, z]; }
+    }
+    return best;
+  }
   movePed(p, dt, holes) {
+    const u = p.brolly;
+    if (!p.leap) for (const h of holes) if (!h.dead && Math.hypot(p.x - h.x, p.z - h.z) < h.r * 1.15 + 0.9) { const [x, z] = this.safeSpot(p, h, holes), d = Math.hypot(x - p.x, z - p.z); p.leap = { x0: p.x, z0: p.z, x, z, t: 0, T: 0.7 + d * 0.035, H: 3 + d * 0.22 }; p.rot = Math.atan2(x - p.x, z - p.z); u.state = IDLE; break; }
+    if (p.leap) {
+      const l = p.leap; l.t = Math.min(1, l.t + dt / l.T); p.x = l.x0 + (l.x - l.x0) * l.t; p.z = l.z0 + (l.z - l.z0) * l.t; p.hop = 4 * l.H * l.t * (1 - l.t) + 0.12; p.tiltZ = Math.sin(this.t * 9) * 0.12; p.dirty = true;
+      u.x = p.x; u.z = p.z; u.y = p.y; u.hop = p.hop; u.rot = p.rot; u.tiltZ = p.tiltZ; u.sx = u.sy = Math.min(1, l.t * 7, 0.1 + (1 - l.t) * 6); u.dirty = true;
+      if (l.t >= 1) { p.leap = null; u.state = GONE; } return;
+    }
     let ax = 0, az = 0; for (const h of holes) { if (h.dead) continue; const x = p.x - h.x, z = p.z - h.z, d = Math.hypot(x, z), rr = h.r + 5; if (d < rr && d > 0.01) { ax += x / d * (1 - d / rr); az += z / d * (1 - d / rr); } }
     let sp = p.sp; const l = Math.hypot(ax, az);
     if (l > 0.02) { ax /= l; az /= l; sp = 4.4; p.panic = 1; }
-    else { p.panic = 0; const C = [[1, 1], [-1, 1], [-1, -1], [1, -1]][p.corner], gx = p.cx + C[0] * 15.7, gz = p.cz + C[1] * 15.7, x = gx - p.x, z = gz - p.z, d = Math.hypot(x, z); if (d < 0.6) p.corner = (p.corner + p.dir + 4) % 4; ax = x / (d || 1); az = z / (d || 1); }
+    else { p.panic = 0; const C = p.stay ? 0 : [[1, 1], [-1, 1], [-1, -1], [1, -1]][p.corner], gx = p.stay ? p.hx : p.cx + C[0] * 15.7, gz = p.stay ? p.hz : p.cz + C[1] * 15.7, x = gx - p.x, z = gz - p.z, d = Math.hypot(x, z); if (p.stay && d < 0.6) { p.hop = p.tiltZ = 0; p.dirty = true; return; } if (d < 0.6) p.corner = (p.corner + p.dir + 4) % 4; ax = x / (d || 1); az = z / (d || 1); }
     p.x += ax * sp * dt; p.z += az * sp * dt; let dr = Math.atan2(ax, az) - p.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.rot += dr * Math.min(1, dt * 9);
     const f = this.t * (p.panic ? 17 : 8) + p.ph; p.hop = Math.abs(Math.sin(f)) * (p.panic ? 0.4 : 0.12); p.tiltZ = Math.sin(f) * (p.panic ? 0.22 : 0.09); p.dirty = true;
   }
@@ -221,7 +240,7 @@ export class City {
         if (it.state === GONE) continue;
         _sp.center.set(it.x, it.y + im.userData.cy, it.z); _sp.radius = rad * it.s; if (!frustum.intersectsSphere(_sp)) continue;
         if (it.dirty) this.compose(it); M.set(it.m, n * 16); Tn.set(it.tint, n * 3); n++;
-        if (it.solid && it.state !== FALL) { const s = it.r * 1.42 * it.sx + 0.25, o = bn++ * 16; B.fill(0, o, o + 16); const c = Math.cos(it.rot) * s, q = Math.sin(it.rot) * s, w = it.T === TYPES.bus ? 0.6 : name === 'sedan' || name === 'taxi' || name.endsWith('van') ? 0.72 : 1; B[o] = c * w; B[o + 2] = -q * w; B[o + 5] = 1; B[o + 8] = q; B[o + 10] = c; B[o + 12] = it.x; B[o + 13] = it.y < 0.1 ? 0.04 : 0.24; B[o + 14] = it.z; B[o + 15] = 1; }
+        if ((it.solid || it.person) && it.state !== FALL) { const s = it.r * 1.42 * it.sx + 0.25, o = bn++ * 16; B.fill(0, o, o + 16); const c = Math.cos(it.rot) * s, q = Math.sin(it.rot) * s, w = it.T === TYPES.bus ? 0.6 : name === 'sedan' || name === 'taxi' || name.endsWith('van') ? 0.72 : 1; B[o] = c * w; B[o + 2] = -q * w; B[o + 5] = 1; B[o + 8] = q; B[o + 10] = c; B[o + 12] = it.x; B[o + 13] = it.y < 0.1 ? 0.04 : 0.24; B[o + 14] = it.z; B[o + 15] = 1; }
       }
       im.count = n; im.visible = n > 0; const a = im.instanceMatrix, t = im.userData.tint; a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); a.needsUpdate = true; t.clearUpdateRanges(); t.addUpdateRange(0, n * 3); t.needsUpdate = true;
     }

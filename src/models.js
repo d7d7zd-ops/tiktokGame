@@ -98,6 +98,8 @@ const cart = k => { for (const s of [-1, 1]) k.cyl(0.38, 0.38, 0.16, DARK, s * 0
 const person = k => { for (const s of [-1, 1]) k.box(0.2, 0.45, 0.24, '#4a4f8a', s * 0.14, 0, 0, 0, 0.08).box(0.15, 0.5, 0.17, W, s * 0.37, 0.52, 0, TINT, 0.07, 0, 0, s * 0.25).ball(0.1, '#ffcf9f', s * 0.44, 0.5, 0, 0, 1, 1, 1, 1); k.cyl(0.32, 0.22, 0.75, W, 0, 0.38, 0, TINT, 12, 0.14).ball(0.36, '#ffcf9f', 0, 1.38, 0).ball(0.385, '#5a3a35', 0, 1.47, -0.07, 0, 1, 0.92, 0.95).ball(0.055, '#33284a', -0.13, 1.38, 0.33, 0, 1, 1.3, 0.6, 1).ball(0.055, '#33284a', 0.13, 1.38, 0.33, 0, 1, 1.3, 0.6, 1); };
 const person2 = k => { person(k); k.cyl(0.43, 0.36, 0.14, W, 0, 1.55, 0, TINT, 14).ball(0.33, W, 0, 1.66, 0, TINT, 1, 0.75, 1).box(0.36, 0.5, 0.22, '#ffb938', 0, 0.55, -0.32, 0, 0.1); };
 
+const brolly = k => { for (let i = 0; i < 8; i++) { const g = new THREE.SphereGeometry(1, 3, 5, i * Math.PI / 4, Math.PI / 4, 0, 1.2); g.scale(1, 0.75, 1); k.add(g, W, 0, 1.9, 0, i % 2 ? 0 : TINT); } k.cyl(0.04, 0.04, 1.75, DARK, 0.44, 0.9, 0, 0, 6, 0.01, 0, 0.24).ball(0.09, W, 0, 2.68, 0, 0, 1, 1, 1, 1); };
+
 /* ---------- 植物 ---------- */
 const tree = k => k.cyl(0.3, 0.2, 1.7, TRUNK).ball(1.35, W, 0, 2.7, 0, TINT, 1, 0.95, 1).ball(0.95, W, 0.75, 2.25, 0.45, TINT).ball(0.9, W, -0.8, 2.35, 0.2, TINT).ball(0.85, '#fdffd8', 0.12, 3.6, 0.1, TINT);
 const pine = k => { k.cyl(0.28, 0.22, 1, TRUNK); [[1.45, 1.7, 0.8], [1.15, 1.5, 1.9], [0.8, 1.4, 2.9]].forEach(([r, h, y], i) => k.cyl(r, 0.12, h, ['#2f9e6b', '#38b077', '#49c487'][i], 0, y, 0, 0, 12, 0.18)); };
@@ -205,7 +207,9 @@ const CARS = ['#ff5f5f', '#4a9bff', '#3fc7a0', '#ff9ac0', '#f7f4ff', '#8b78f0', 
 export const TYPES = {
   cone: { f: cone, r: 0.4, h: 1, pts: 1 }, hydrant: { f: hydrant, r: 0.4, h: 1.2, pts: 1 }, bin: { f: bin, r: 0.45, h: 1.3, pts: 1 },
   mailbox: { f: mailbox, r: 0.45, h: 1.4, pts: 1 }, flower: { f: flower, r: 0.55, h: 0.8, pts: 1, tints: ['#ff7ba5', '#fff', '#ffb938', '#b58cff'] },
-  person: { f: person, r: 0.45, h: 1.8, pts: 2, tints: CARS }, person2: { f: person2, r: 0.45, h: 1.8, pts: 2, tints: CARS },
+  // 人物永远不可吞（pts 0），黑洞靠近时撑伞跳开
+  person: { f: person, r: 0.45, h: 1.8, pts: 0, tints: CARS }, person2: { f: person2, r: 0.45, h: 1.8, pts: 0, tints: CARS },
+  brolly: { f: brolly, r: 1, h: 2.8, pts: 0, tints: ['#ff5f7e', '#ffc52e', '#3fc7a0', '#4a9bff'] },
   bush: { f: bush, r: 0.9, h: 1.3, pts: 2 }, bench: { f: bench, r: 1, h: 1.3, pts: 3 }, lamp: { f: lamp, r: 0.8, h: 4.8, pts: 3 }, signal: { f: signal, r: 0.75, h: 4.8, pts: 3 },
   lounger: { f: lounger, r: 1, h: 1.2, pts: 3, tints: WALL }, parasol: { f: parasol, r: 1.5, h: 2.9, pts: 5, tints: WALL }, cart: { f: cart, r: 1.4, h: 3.6, pts: 6, tints: WALL },
   tree: { f: tree, r: 1.4, h: 4.4, pts: 6, tints: G }, pine: { f: pine, r: 1.35, h: 4.3, pts: 6 }, blossom: { f: blossom, r: 1.4, h: 4, pts: 6 }, palm: { f: palm, r: 1.5, h: 5, pts: 6 },
