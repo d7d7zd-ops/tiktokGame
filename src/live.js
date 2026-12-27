@@ -18,6 +18,7 @@ export class Bots {
     if (this.helpers) { // 模拟观众帮忙、投票、分一口
       for (const c of S.open) if (!c.bot) { c.bot = true; if (Math.random() < 0.75) this.plan.push({ t: 2.6 + Math.random() * 4, f: () => say(any(), '帮' + c.no) }); if (c.h.user.demo !== false && Math.random() < 0.6) this.plan.push({ t: 1.5 + Math.random() * 4, f: () => say(c.h.user.name, '爆吸') }); }
       for (const h of this.g.holes) { const a = h.sk?.on.main; if (a?.votes && !a.bot) { a.bot = true; for (let i = 0; i < 7; i++) this.plan.push({ t: 1 + Math.random() * 3.6, f: () => say(any(), Math.random() < 0.55 ? '走左' : '走右') }); } }
+      for (const h of S.kings()) { const b = S.king(h); if (!b.bot) { b.bot = true; const n = Math.floor(Math.random() * (b.need * 1.7)); for (let i = 0; i < n; i++) this.plan.push({ t: 4 + Math.random() * 22, f: () => say(this.names[i], '推翻') }); } }
       for (const s of S.shows) if (!s.bot) { s.bot = true; for (let i = 0; i < 9; i++) this.plan.push({ t: 2.9 + Math.random() * 5, f: () => say(this.names[i], '分一口') }); }
     }
     for (const p of this.plan) { p.t -= dt; if (p.t <= 0) p.f(); } this.plan = this.plan.filter(p => p.t > 0);

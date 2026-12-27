@@ -45,7 +45,7 @@ export class Skills {
     const e = s.q.find(e => e.key === key); if (e) e.n += n; else s.q.push({ key, n, at: this.t + wait });
   }
   command(user, c) {
-    if (c.cmd === 'help') return this.help(user, c.n); if (c.cmd === 'vote') return this.vote(user, c.side); if (c.cmd === 'bite') return this.bite(user);
+    if (c.cmd === 'help') return this.help(user, c.n); if (c.cmd === 'vote') return this.vote(user, c.side); if (c.cmd === 'bite') return this.bite(user); if (c.cmd === 'coup') return this.coup(user);
     const h = this.g.find(user.id); if (!h) return this.say(user, 'needJoin'); if (this.g.phase !== 'play') return;
     if (c.cmd === 'find') { const w = this.cool(user.id, 'find', T.FIND_CD); if (w) return this.say(user, 'cool', w); h.flash = 2.4; return this.emit('find', { hole: h }); }
     if (c.cmd === 'eat') return this.lock(h, c.cat);
@@ -55,14 +55,14 @@ export class Skills {
   /* ---------- 持续增益 ---------- */
   buff(h, key, T0 = BUFFS[key].T) {
     const s = this.S(h), l = s.bufs ||= [], o = l.find(b => b.key === key); if (o) { o.t += T0; o.T = Math.max(o.T, o.t); return; } // 同类延长时间，不叠倍率
-    const b = { key, ...BUFFS[key], t: T0, T: T0, m: 0.3, r: 0.4, aura: key === 'dash' ? null : this.stage.aura(h, key) }; l.push(b); if (key !== 'bite') { this.stage.wave(h, h.r, h.r * 3.2, 0.55, '#ffffff'); this.fx.burst(h.x, 1, h.z, h.color, 26, 1 + h.r * 0.25); this.sfx('power', h); h.chomp = 1; }
+    const b = { key, ...BUFFS[key], t: T0, T: T0, m: 0.3, r: 0.4, aura: key === 'dash' ? null : this.stage.aura(h, key) }; l.push(b); if (key === 'pizza') { let n = 0; for (const [id, t] of this.users) if (id !== h.user.id && this.t - t <= T.SOLO) n++; b.foes = new Map(); b.age = 0; b.need = clamp(Math.ceil(n * T.COUP.share), T.COUP.min, T.COUP.max); this.fireworks(h); } if (key !== 'bite') { this.stage.wave(h, h.r, h.r * 3.2, 0.55, '#ffffff'); this.fx.burst(h.x, 1, h.z, h.color, 26, 1 + h.r * 0.25); this.sfx('power', h); h.chomp = 1; }
   }
   stepBuffs(h, s, dt) {
     if (!s.bufs) return; let boost = 1, speed = 1, dye = ''; const free = !s.ch && !s.go;
     for (const b of s.bufs) {
-      b.t -= dt; if (b.t <= 0) { this.stage.kill(b.aura); continue; } boost = Math.max(boost, b.boost); speed = Math.max(speed, b.speed || 1); dye = { gulp: 'volt', boom: 'love', pizza: 'rainbow' }[b.key] || dye;
+      b.t -= dt; if (b.foes && (b.age += dt) >= T.COUP.keep && b.foes.size >= b.need) this.dethrone(h, b); if (b.t <= 0) { this.stage.kill(b.aura); continue; } boost = Math.max(boost, b.boost); speed = Math.max(speed, b.speed || 1); dye = { gulp: 'volt', boom: 'love', pizza: 'rainbow' }[b.key] || dye;
       if (b.mag && free && (b.m -= dt) <= 0) { b.m = b.mag[0]; const R = T.suck(h.r) * b.mag[1]; let best = null, bs = -1e9; for (const [it, d] of this.near(h, R)) if (this.edible(h, it) && !it.linked && d > h.r * 0.7) { const q = it.pts * 1.5 - d; if (q > bs) { bs = q; best = it; } } if (best) this.pull(h, best, 0.6, 3 + h.r * 0.3); }
-      if (b.rain && (b.r -= dt) <= 0 && b.t > 1.2) { b.r = b.rain[0]; this.food(h, b.key === 'pizza' ? ['pslice', 'pslice', 'burger'] : ['burger', 'donut', 'icecone'], Math.round(b.rain[1] + h.score * b.rain[2])); }
+      if (b.rain && (b.r -= dt) <= 0 && b.t > 1.2) { b.r = b.rain[0]; this.food(h, b.key === 'pizza' || b.key === 'bite' ? ['pslice', 'pslice', 'burger'] : ['burger', 'donut', 'icecone'], Math.round(b.rain[1] + h.score * b.rain[2])); }
       if ((b.key === 'pizza' || b.key === 'dash') && (b.tr = (b.tr || 0) - dt) <= 0 && hyp(h.vx, h.vz) > 2) { b.tr = 0.09; b.hue = ((b.hue || 0) + 0.07) % 1; this.stage.trail(h, `hsl(${b.hue * 360 | 0},95%,62%)`); }
     }
     s.bufs = s.bufs.filter(b => b.t > 0); h.boost = boost; h.speed = speed; h.dye = dye; h.armor = s.bufs.some(b => b.armor);
@@ -72,6 +72,22 @@ export class Skills {
     const a = Math.random() * 6.283, d = h.r + 1.5 + Math.random() * 3, dx = Math.cos(a) * d, dz = Math.sin(a) * d, it = this.city.prop(types[Math.random() * types.length | 0], h.x + dx, h.z + dz, { s: 0.7 + h.r * 0.2, rot: Math.random() * 6 }); it.pts = pts; let t = 0, hit = false;
     (this.S(h).jobs ||= []).push({ it, step: dt => { t += dt; it.dirty = true; if (t < 0.55) { const u = t / 0.55; it.x = h.x + dx; it.z = h.z + dz; it.lift = 26 * (1 - u * u); it.rot += dt * 5; it.tiltX = (1 - u) * 1.2; return; } if (!hit) { hit = true; it.sy = 0.7; for (let i = 0; i < 6; i++) this.fx.add({ x: it.x, y: 0.4, z: it.z, vx: (Math.random() - 0.5) * 9, vz: (Math.random() - 0.5) * 9, vy: 4, g: 14, size: 0.12 + h.r * 0.03, life: 0.6, c: [1, 0.85, 0.3] }); this.sfx('pop', h, 2); } const u = clamp((t - 0.7) / 0.35, 0, 1), e = u * u; it.sy = 1; it.x = h.x + dx * (1 - e * 0.95); it.z = h.z + dz * (1 - e * 0.95); it.lift = Math.sin(u * 3.14) * 2; if (u >= 1) { it.lift = 0; this.g.swallow(h, it); return true; } } });
   }
+
+  /* ---------- 推翻国王 ---------- */
+  keep() { return T.COUP.keep; }
+  king(h) { return h.sk?.bufs?.find(b => b.key === 'pizza'); }
+  kings() { return this.g.holes.filter(h => !h.dead && this.king(h)); }
+  coup(user) {
+    const l = this.kings(); if (!l.length) return this.say(user, 'noKing'); const o = l.filter(h => h.user.id !== user.id); if (!o.length) return this.say(user, 'selfKing');
+    const h = o.find(h => !this.king(h).foes.has(user.id)); if (!h) return this.say(user, 'coupDup'); const b = this.king(h); b.foes.set(user.id, user); const a = this.g.find(user.id); this.sfx('click'); h.flash = 0.3; h.chomp = Math.max(h.chomp, 0.5); this.emit('coupHit', { hole: h, user, color: a?.color, n: b.foes.size, need: b.need });
+    if (a) { const m = this.stage.beam(a.color); m.life = 0.7; const an = Math.atan2(a.z - h.z, a.x - h.x); m.fn = (u, dt, q) => q.userData.set([h.x + Math.cos(an) * (h.r * 1.2 + 9), 1 + h.r * 0.4, h.z + Math.sin(an) * (h.r * 1.2 + 9)], [h.x + Math.cos(an) * h.r, 1, h.z + Math.sin(an) * h.r], (h.r * 0.05 + 0.1) * (1 - u)); m.fn(0, 0, m.obj); }
+  }
+  // 人数够且过了保底时间：国王提前退位，分数不扣，参与者各分到披萨
+  dethrone(h, b) {
+    b.t = 0; h.mood = 'wide'; h.sqT = { x: 1.25, z: 0.8 }; h.ring = 1.2; this.sfx('splash', h); this.sfx('box', h); this.stage.wave(h, h.r, h.r * 3, 0.7, '#ffd93b'); this.fx.burst(h.x, 2, h.z, '#ffd93b', 50, 2.4); let t = 0; (this.S(h).jobs ||= []).push({ it: null, step: dt => { t += dt; if (t > 0.5) { h.sqT = { x: 1, z: 1 }; h.mood = ''; return true; } } });
+    const win = []; for (const id of b.foes.keys()) { const o = this.g.find(id); if (o) { win.push(o); for (let i = 0; i < 3; i++) this.food(o, ['pslice'], Math.round(12 + o.score * 0.03)); } } this.emit('dethrone', { hole: h, n: b.foes.size, win: win.length });
+  }
+  fireworks(h) { const o = new THREE.Group(); let k = 0; this.stage.anim(o, 3.4, u => { if (u * 3.4 > k * 0.3) { k++; const a = Math.random() * 6.283, d = h.r * (1 + Math.random()), c = ['#ff4f7b', '#ffd93b', '#35e08c', '#3fb8ff', '#b57bff'][k % 5]; this.fx.burst(h.x + Math.cos(a) * d, 7 + Math.random() * 7, h.z + Math.sin(a) * d, c, 26, 1.5 + h.r * 0.12); this.sfx('pop', h, k % 6); } }); }
 
   /* ---------- 免费指令 ---------- */
   lock(h, cat) {
@@ -161,7 +177,7 @@ export class Skills {
       if (a.t < t1) { const u = out(clamp((a.t - t0) / (t1 - t0), 0, 1)); p = [h.x + (tw[0] - h.x) * u, 0.1 + tw[1] * u, h.z + (tw[2] - h.z) * u]; }
       else { const u = clamp((a.t - t1) / (t2 - t1), 0, 1), e = u * u; it.x = a.x + (h.x - a.x) * e; it.z = a.z + (h.z - a.z) * e; it.lift = Math.sin(u * 3.14) * 1.2; const an = Math.atan2(a.z - h.z, a.x - h.x); it.tiltX = Math.sin(an) * u * 1.1; it.tiltZ = -Math.cos(an) * u * 1.1; it.dirty = true; p = [it.x, a.y * (1 - e * 0.8) + it.lift, it.z]; }
       a.obj.obj.visible = a.t > t0 && !a.hit; a.obj.obj.userData.set(from, p, 0.16 + h.r * 0.075);
-      if (a.t >= t2 && !a.hit) { a.hit = true; this.g.swallow(h, it); h.chomp = 1; if (it.type === 'lamp') { h.flash = 0.25; this.sfx('switch', h); } if (it.type === 'bin') this.stage.wear(this.city, h, 'lid', 1, (u, dt, m) => { m.scale.setScalar(0.7); m.rotation.y = u * 6; }); if (a.i === 3) this.stage.wave(h, h.r, h.r * 1.8, 0.3, '#ffffff'); if (--a.n > 0) { next(); return; } }
+      if (a.t >= t2 && !a.hit) { a.hit = true; this.g.swallow(h, it); h.chomp = 1; if (it.type === 'lamp') { h.flash = 0.25; this.sfx('switch', h); } if (it.type === 'bin') this.stage.wear(this.city, h, 'lid', 1, (u, dt, m) => { m.scale.setScalar(0.7); m.rotation.y = u * 6; }); if (a.i === 3) this.stage.wave(h, h.r, h.r * 1.8, 0.3, '#ffffff'); if (--a.n % T.GRABS === 0) this.food(h, ['icecone'], Math.round(T.CANDY[0] + h.score * T.CANDY[1])); if (a.n > 0) { next(); return; } }
       if (a.t >= 0.8 || (a.hit && quick)) { a.done = true; return true; }
     };
     a.cancel = () => { this.stage.kill(a.obj); h.look = null; if (!a.hit) this.city.release(a.it); }; return a;
@@ -190,11 +206,11 @@ export class Skills {
       a.t += dt; const t = a.t; w.tr = t < 0.3 ? 0.4 : R; w.born = 9; let tx, tz, v;
       if (t < 0.9) { const u = clamp((t - 0.3) / 0.6, 0, 1); w.x = h.x + Math.sin(an) * (h.r + R + 1.5) * out(u); w.z = h.z + Math.cos(an) * (h.r + R + 1.5) * out(u); w.y = Math.sin(u * 3.14) * 2.4; }
       else if (t < 13.8) {
-        w.y = 0; if ((!a.it || a.it.state !== IDLE) && a.bag.length < T.TWIN_BAG) { let bs = -1; a.it = null; for (const [it, d] of this.near(w, 42)) if (it.r * NEED <= h.r && !it.linked && !(it.safe > this.t) && hyp(it.x - h.x, it.z - h.z) > h.r + 1) { const s = it.pts / (d + 3); if (s > bs) { bs = s; a.it = it; } } }
-        if (a.it) { tx = a.it.x; tz = a.it.z; v = 19; if (hyp(tx - w.x, tz - w.z) < Math.max(0.5, w.r - a.it.r * 0.35)) { const it = a.it; this.city.eat(it, w); w.chomp = 1; w.fat = Math.min(1.6, 0.2 * (a.bag.length + 1)); a.bag.push(it); a.it = null; this.sfx('pop', h, a.bag.length); } } else { tx = w.x + Math.sin(an) * 9; tz = w.z + Math.cos(an) * 9; v = 6; }
+        w.y = 0; if ((!a.it || a.it.state !== IDLE) && a.bag.length < T.TWIN_BAG) { let bs = -1; a.it = null; for (const [it, d] of this.near(w, 42)) if (it.r * NEED <= h.r * 1.15 && !it.linked && !(it.safe > this.t) && hyp(it.x - h.x, it.z - h.z) > h.r + 1) { const s = it.pts / (d + 3); if (s > bs) { bs = s; a.it = it; } } }
+        if (a.it) { tx = a.it.x; tz = a.it.z; v = 23; if (hyp(tx - w.x, tz - w.z) < Math.max(0.5, w.r - a.it.r * 0.35)) { const it = a.it; this.city.eat(it, w); w.chomp = 1; w.fat = Math.min(1.6, 0.2 * (a.bag.length + 1)); a.bag.push(it); a.it = null; this.sfx('pop', h, a.bag.length); } } else { tx = w.x + Math.sin(an) * 9; tz = w.z + Math.cos(an) * 9; v = 6; }
       } else { const left = 14.95 - t; if (!a.back) { a.back = true; this.stage.route([[w.x, w.z], [h.x, h.z]], h.color, 1); } w.y = 0; tx = h.x; tz = h.z; const d = hyp(tx - w.x, tz - w.z); v = d / Math.max(0.05, left); w.mood = h.mood || 'wide'; }
       if (tx != null) { const x = tx - w.x, z = tz - w.z, l = hyp(x, z) || 1, m = Math.min(l, v * dt); w.vx = x / l * v; w.vz = z / l * v; w.x += x / l * m; w.z += z / l * m; }
-      if (t >= 15 || (t > 13.8 && hyp(h.x - w.x, h.z - w.z) < h.r * 0.5)) { a.home = true; for (const it of a.bag) { h.gain(it.pts); this.emit('eat', { hole: h, item: it }); } h.chomp = 1; this.stage.wave(h, h.r, h.r * 1.7, 0.4, h.color); this.sfx('thud', h); h.eaten += a.bag.length; return true; }
+      if (t >= 15 || (t > 13.8 && hyp(h.x - w.x, h.z - w.z) < h.r * 0.5)) { a.home = true; for (const it of a.bag) { const pts = this.g.gain(h, it.pts); this.emit('eat', { hole: h, item: it, pts }); } h.chomp = 1; this.stage.wave(h, h.r, h.r * 1.7, 0.4, h.color); this.sfx('thud', h); h.eaten += a.bag.length; return true; }
     };
     a.cancel = () => { if (!a.home) for (const it of a.bag) this.city.regrow(it); a.bag = []; w.dispose(); }; return a;
   }
@@ -278,7 +294,7 @@ export class Skills {
   showing(h) { const s = h.sk; if (!s) return null; const r = { q: s.q }; if (s.ch?.kind === 'gift' || s.go) r.key = 'gulp'; else for (const [l, k] of [['main', null], ['twin', 'twin'], ['tongue', 'tongue']]) if (s.on[l]) { r.key = k || (s.on.main.votes ? 'tour' : s.on.main.c ? 'boom' : 'dash'); break; } const bf = (s.bufs || []).filter(b => b.key !== 'bite' && b.key !== 'dash').sort((a, b) => GIFTS[b.key].cost - GIFTS[a.key].cost)[0]; if (bf && (!r.key || r.key === bf.key || GIFTS[bf.key].cost >= GIFTS[r.key].cost)) { r.key = bf.key; r.left = bf.t; r.u = bf.t / bf.T; } if (!r.key && this.shows.some(p => p.h === h)) r.key = 'pizza'; if (!r.key && s.q[0]) r.key = s.q[0].key; r.n = s.q.reduce((n, e) => n + (e.key === r.key ? e.n : 0), 0) + (r.key === 'tongue' && s.on.tongue ? s.on.tongue.n : 0); return r.key ? r : null; }
   // 撤下某个黑洞的全部技能；out：被吞出局，未执行的礼物留到重新加入
   clear(h, out) {
-    const s = h.sk; if (!s) return; for (const j of s.jobs || []) this.city.release(j.it); s.jobs = []; if (s.go) this.city.release(s.go.it); s.go = null;
+    const s = h.sk; if (!s) return; for (const j of s.jobs || []) if (j.it) this.city.release(j.it); s.jobs = []; if (s.go) this.city.release(s.go.it); s.go = null;
     if (s.ch) { const c = s.ch; if (c.phase !== 'ok' && !c.freed) { c.it.lift = 0; this.city.release(c.it); } this.endCh(c); }
     for (const l in s.on) { s.on[l]?.cancel(); s.on[l] = null; } if (s.q.length && out) this.say(h.user, 'giftJoin', s.q[0].key); for (const e of s.q) this.stash(h.user, e.key, e.n); s.q = []; for (const b of s.bufs || []) this.stage.kill(b.aura); s.bufs = []; s.rec = null; h.boost = h.speed = 1; h.dye = ''; h.armor = false; this.free(h); h.busy = false; h.lock = null;
   }

@@ -2,7 +2,7 @@
 import { Hole, COLORS } from './hole.js';
 import { EDGE, IDLE } from './city.js';
 import { Skills } from './skills.js';
-import { parse } from './gifts.js';
+import { parse, TUNE } from './gifts.js';
 
 export const ROUND = 240, REST = 9, MAX_HOLES = 26;
 
@@ -16,8 +16,11 @@ export class Game {
     return c.cmd === 'join' ? this.join(ev.user) : this.skills.command(ev.user, c);
   }
   find(id) { return this.holes.find(h => h.user.id === id && !h.dead); }
+  // 追赶加成：对所有人一视同仁，与送礼无关
+  catchUp(h) { const L = this.leader && !this.leader.dead ? this.leader.score : 0; return h === this.leader || L <= h.score ? 1 : 1 + TUNE.CATCH * (1 - h.score / L) * Math.min(1, L / 300); }
+  gain(h, p) { p *= this.catchUp(h); h.gain(p); return p; }
   // 唯一的加分出口：物件真正落口才调用，道具不计分
-  swallow(h, it) { this.city.eat(it, h); if (it.prop && !it.pts) return; h.eaten++; h.gain(it.pts); this.emit('eat', { hole: h, item: it }); if (it.pts >= 39) this.fx.dust(it.x, it.z, it.r, it.tint); else if (it.pts >= 5) this.fx.burst(it.x, 0.8, it.z, h.color, 5, 0.8); }
+  swallow(h, it) { this.city.eat(it, h); if (it.prop && !it.pts) return; h.eaten++; const pts = this.gain(h, it.pts); this.emit('eat', { hole: h, item: it, pts }); if (it.pts >= 39) this.fx.dust(it.x, it.z, it.r, it.tint); else if (it.pts >= 5) this.fx.burst(it.x, 0.8, it.z, h.color, 5, 0.8); }
   alive() { return this.holes.filter(h => !h.dead); }
   join(user) {
     const old = this.holes.find(h => h.user.id === user.id && !h.dead); if (old) { this.emit('again', { hole: old }); return old; }
@@ -57,7 +60,7 @@ export class Game {
         else if (d < h.r + it.r * 0.5) { if (it.h > 3) it.wob = 1; if (this.skills.contact(h, it)) break; }
       }
     }
-    for (const a of this.holes) for (const b of this.holes) if (a !== b && !a.dead && !b.dead && !b.busy && !a.stuck && a.tr > b.tr * 1.12 && b.born > 3 && Math.hypot(a.x - b.x, a.z - b.z) < a.r * 0.95) { b.dead = true; b.eater = a; a.kills++; a.gain(Math.round(b.score * 0.5) + 15); this.fx.burst(b.x, 1, b.z, b.color, 34, 1 + b.r * 0.3); this.emit('kill', { hole: a, victim: b }); }
+    for (const a of this.holes) for (const b of this.holes) if (a !== b && !a.dead && !b.dead && !b.busy && !a.stuck && a.tr > b.tr * 1.12 && b.born > 3 && Math.hypot(a.x - b.x, a.z - b.z) < a.r * 0.95) { b.dead = true; b.eater = a; a.kills++; this.gain(a, b.score * 0.5 + 15); this.fx.burst(b.x, 1, b.z, b.color, 34, 1 + b.r * 0.3); this.emit('kill', { hole: a, victim: b }); }
     if (this.holes.some(h => h.gone)) this.holes = this.holes.filter(h => !h.gone);
     let top = null; for (const h of this.holes) if (!h.dead && (!top || h.score > top.score)) top = h; if (top && top.score > 10 && top !== this.leader && (!this.leader || this.leader.dead || top.score > this.leader.score * 1.04)) { this.leader = top; this.emit('leader', { hole: top }); }
     for (const h of this.holes) h.update(dt, yaw, h === this.leader, this.t);

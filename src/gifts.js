@@ -14,23 +14,27 @@ export const TUNE = {
   FREE: 1.10,         // 免费挑战：物件所需口径 / 当前口径 上限
   GIFT: 1.6,          // 蛇吞象上限
   GRABS: 3,           // 一根仙女棒甩几次舌头
-  TWIN_BAG: 14,        // 每个分身最多带回几件
+  TWIN_BAG: 11,        // 每个分身最多带回几件
   OPEN_CD: 20,        // 每人开启免费挑战的间隔
   BURST_CD: 12, FIND_CD: 10, LOCK: 8,
   FREE_MIN_PTS: 12,   // 小于此分值的物件不值得“卡住”
   FREE_MAX: 3,        // 同时进行的自然触发挑战上限
   SOLO: 30,           // 近多少秒只有一人活跃时，免费挑战只需一次助力
+  CANDY: [7, 0.006],  // 每根仙女棒最后附赠的甜筒：[基础分, 当前分数百分比]
+  CATCH: 0.5,         // 追赶加成上限：分数越落后于榜首，得分越高，最多 +50%
+  // 推翻国王：所需人数 = 近 30 秒活跃人数 × share，限制在 min～max；国王至少保住 keep 秒
+  COUP: { share: 0.35, min: 3, max: 12, keep: 14 },
   suck: r => r + 2.5, // 吸取半径：弹簧舌 1.5 倍、回旋镖 2.5 倍
 };
 // 持续增益。T 秒数；boost 体型倍率（影响可吞大小，不改榜上口径）；mag 自动吸物 [间隔秒, 吸取半径倍数]
 // rain 天降美食 [间隔秒, 基础分, 当前分数百分比]；armor 期间不会被吞；speed 移速倍率
 export const BUFFS = {
   dash:  { T: 6.5, boost: 1.12 },
-  gulp:  { T: 20, boost: 1.4, mag: [0.5, 1.5], armor: true, speed: 1.25 },
+  gulp:  { T: 17, boost: 1.3, mag: [0.6, 1.5], armor: true, speed: 1.25 },
   boom:  { T: 21, boost: 1.3, mag: [0.5, 2], armor: true, speed: 1.2 },
-  tour:  { T: 15.5, boost: 1.65, mag: [0.24, 2.3], rain: [0.6, 30, 0.018], armor: true },
-  pizza: { T: 32, boost: 1.8, mag: [0.22, 2.4], rain: [0.7, 26, 0.016], armor: true, speed: 1.35 },
-  bite:  { T: 15, boost: 1.2 },
+  tour:  { T: 15.5, boost: 1.65, mag: [0.24, 2.3], rain: [0.6, 36, 0.024], armor: true },
+  pizza: { T: 32, boost: 1.7, mag: [0.36, 2], rain: [0.9, 24, 0.014], armor: true, speed: 1.35 },
+  bite:  { T: 20, boost: 1.25, rain: [2.5, 12, 0.03] },
 };
 export const MAX = 20, BIG = 25; // 半径上限：平时 / 增益期间
 export const NEED = 1.06; // 现有规则：r ≥ 物件半径 × 1.06 可吞
@@ -40,7 +44,7 @@ const RULES = [
   [/^(加入|join|1)$/, () => ({ cmd: 'join' })], [/^(找我|find me|find)$/, () => ({ cmd: 'find' })],
   [/^(吃灯|eat lamp)$/, () => ({ cmd: 'eat', cat: 'lamp' })], [/^(吃车|eat car)$/, () => ({ cmd: 'eat', cat: 'car' })], [/^(吃泉|吃喷泉|eat fountain)$/, () => ({ cmd: 'eat', cat: 'fountain' })],
   [/^(爆吸|suck)$/, () => ({ cmd: 'burst' })], [/^(?:帮|help)\s*(\d{1,2})(?:号)?$/, m => ({ cmd: 'help', n: +m[1] })],
-  [/^(走左|左|left)$/, () => ({ cmd: 'vote', side: 0 })], [/^(走右|右|right)$/, () => ({ cmd: 'vote', side: 1 })], [/^(分一口|bite)$/, () => ({ cmd: 'bite' })],
+  [/^(走左|左|left)$/, () => ({ cmd: 'vote', side: 0 })], [/^(走右|右|right)$/, () => ({ cmd: 'vote', side: 1 })], [/^(分一口|bite)$/, () => ({ cmd: 'bite' })], [/^(推翻|推翻国王|overthrow)$/, () => ({ cmd: 'coup' })],
 ];
 export function parse(text) {
   const s = String(text || '').normalize('NFKC').trim().toLowerCase().replace(/[!！.。~～]+$/, '').trim();

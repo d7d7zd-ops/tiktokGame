@@ -33,12 +33,13 @@ const sfx = new Sfx(near); if (Q.get('mute') === '1') sfx.on = false;
 const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'gift' && d.key !== 'pizza') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, GIFTS[d.key].hold + (d.key === 'tongue' ? Math.min(12, d.n * 0.75) : 0), 4 + GIFTS[d.key].cost / 1000);
   if (type === 'king') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 16, 6);
+  if (type === 'dethrone' && d.hole === dir.focus) dir.shake = 1;
   if (type === 'pizza') dir.want({ type: 'spot', x: d.show.x, z: d.show.z, y: 0, dist: 74, show: d.show }, 11, 5);
   if (type === 'challenge') dir.want({ type: 'follow', hole: d.ch.h, tag: 'player' }, d.ch.left + 3, d.ch.kind === 'gift' || d.ch.h.user.demo === false ? 4 : 2);
   if (type === 'chWin' && d.ch.h === dir.focus) dir.shake = 0.7;
   if (type !== 'eat' || d.hole === dir.focus) hud.on(type, d);
   if (type === 'join' || type === 'again') { const demo = d.hole.user.demo !== false; dir.want({ type: 'follow', hole: d.hole, tag: 'fresh', close: true }, 7, demo ? 1 : 3); }
-  if (type === 'eat') { hud.pop(d.hole, d.item.pts); if (d.hole === dir.focus && d.item.pts >= 90) dir.shake = Math.min(1, 0.4 + d.item.pts / 320); }
+  if (type === 'eat') { hud.pop(d.hole, Math.round(d.pts)); if (d.hole === dir.focus && d.item.pts >= 90) dir.shake = Math.min(1, 0.4 + d.item.pts / 320); }
   if (type === 'kill') { if (d.hole === dir.focus || d.victim === dir.focus) dir.shake = 0.8; if (d.victim.score > 60) dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 7, 2); }
 }, { stage: new Stage(scene), sfx: sfx.play, onAir: h => dir.focus === h && dir.k > 0.75, yaw: () => dir.pose.yaw, delay: +(Q.get('delay') || 0) });
 dir.onCut = s => hud.cut(s); hud.cut(dir.shot);
@@ -84,10 +85,10 @@ document.getElementById('load')?.remove();
 const $ = id => document.getElementById(id), form = $('sim'), me = () => { const u = makeUser(form.elements.who.value.trim() || '小测试'); u.demo = false; return u; };
 const chat = (text, u = me()) => game.handle({ type: 'chat', user: u, text }); let guest = 1;
 form.addEventListener('submit', e => { e.preventDefault(); chat(form.elements.say.value); });
-for (const c of ['加入', '找我', '吃灯', '吃车', '吃泉', '爆吸', '走左', '走右', '分一口']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => chat(c); $('cmds').append(b); }
+for (const c of ['加入', '找我', '吃灯', '吃车', '吃泉', '爆吸', '走左', '走右', '分一口', '推翻']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => chat(c); $('cmds').append(b); }
 for (const k in GIFTS) { const b = document.createElement('button'), i = document.createElement('img'), s = document.createElement('span'); i.src = icon(k); i.alt = ''; s.textContent = GIFTS[k].zh; b.title = `${GIFTS[k].gift} · ${GIFTS[k].cost} 钻`; b.append(i, s); b.onclick = () => { const u = me(); if (!game.find(u.id)) chat('加入', u); game.handle({ type: 'gift', user: u, gift: k, count: +$('combo').value }); }; $('gifts').append(b); }
 // 换一位观众来帮当前挑战 / 分一口 / 投票
-$('guest').onclick = () => { const u = makeUser('热心路人' + guest++), c = game.skills.open.filter(c => c.phase === 'in' || c.phase === 'wait').sort((a, b) => (b.h === dir.focus) - (a.h === dir.focus))[0]; if (c) chat('帮' + c.no, u); else if (game.skills.shows.length) chat('分一口', u); else chat(Math.random() < 0.5 ? '走左' : '走右', u); };
+$('guest').onclick = () => { const u = makeUser('热心路人' + guest++), c = game.skills.open.filter(c => c.phase === 'in' || c.phase === 'wait').sort((a, b) => (b.h === dir.focus) - (a.h === dir.focus))[0]; if (c) chat('帮' + c.no, u); else if (game.skills.kings().length) chat('推翻', u); else if (game.skills.shows.length) chat('分一口', u); else chat(Math.random() < 0.5 ? '走左' : '走右', u); };
 $('scene').onclick = () => { // 摆好“喷泉差一口”的演示现场
   const u = me(), h = game.find(u.id) || game.join(u); if (!h) return; const f = city.items.filter(i => i.type === 'fountain' && i.state === 0).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; if (!f || h.sk?.ch) return; h.score = 131; h.tr = f.r * 1.06 / 1.16; h.x = f.x - 9; h.z = f.z + 3; h.pref = 'fountain'; dir.cut({ type: 'follow', hole: h, tag: 'player', pr: 4 }, 14); game.handle({ type: 'gift', user: u, gift: 'gulp', count: 1 }); };
 if (bots) { $('helpers').onchange = e => { bots.helpers = e.target.checked; }; $('spend').onchange = e => { bots.spend = e.target.checked; }; }
