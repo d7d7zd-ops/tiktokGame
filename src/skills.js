@@ -15,7 +15,7 @@ export class Skills {
   constructor(game, opt) {
     this.g = game; this.city = game.city; this.fx = game.fx; this.stage = opt.stage; this.sfx = opt.sfx || (() => { }); this.onAir = opt.onAir || (() => true); this.yaw = opt.yaw || (() => 0.6);
     this.win = Math.max(T.WINDOW, (opt.delay || 0) + 3);
-    this.pend = new Map(); this.seen = new Set(); this.users = new Map(); this.cd = new Map(); this.open = []; this.no = 0; this.t = 0;
+    this.pend = new Map(); this.streaks = new Map(); this.seen = new Set(); this.users = new Map(); this.cd = new Map(); this.open = []; this.no = 0; this.t = 0;
   }
   emit(k, d) { this.g.emit(k, d); }
   dur(k) { return k === 'gulp' ? this.win + 3 + BUFFS.gulp.T : GIFTS[k].dur; }
@@ -34,11 +34,17 @@ export class Skills {
     const h = this.g.find(ev.user.id);
     if (!h || this.g.phase !== 'play') { this.stash(ev.user, key, n); this.say(ev.user, h || this.g.phase !== 'play' ? 'giftNext' : 'giftJoin', key); return; }
     if (this.g.time < this.dur(key) + 0.5) { this.stash(ev.user, key, n); this.say(ev.user, 'giftNext', key); return; }
-    this.queue(h, key, n); this.emit('gift', { hole: h, key, n });
+    this.queue(h, key, n); this.got(h, key, n);
+  }
+  // 收礼反馈：累计连击数，跨过档位时来一次爆点。只有表现，不影响数值
+  got(h, key, n) {
+    const id = key + '|' + h.user.id, o = this.streaks.get(id), S = T.STREAK, a = o && this.t < o.until ? o.n : 0, total = a + n; if (this.streaks.size > 500) for (const [k, v] of this.streaks) if (v.until < this.t) this.streaks.delete(k); this.streaks.set(id, { n: total, until: this.t + S.gap });
+    const tier = S.tiers.filter(x => total >= x).length, up = tier > S.tiers.filter(x => a >= x).length; this.emit('gift', { hole: h, key, n, total, tier, up }); this.sfx('combo', h, Math.min(24, total));
+    if (up) { const C = ['#ffd93b', '#ff4f8b', '#3fe0ff', '#7dff8a', '#b57bff']; h.glee = 1.2 + tier * 0.3; h.chomp = 1; h.sq.x = h.sq.z = 1.12 + tier * 0.04; this.sfx('tier', h, tier); for (let i = 0; i <= tier; i++) { this.fx.burst(h.x, 2, h.z, C[i], 16 + tier * 8, 1.3 + h.r * 0.16 + tier * 0.4); this.stage.wave(h, h.r, h.r * (2 + i * 0.7) + 2, 0.45 + i * 0.12, C[i]); } }
   }
   combo(h, key) { const l = this.S(h).combo ||= {}, C = T.COMBO, o = l[key]; const n = o && this.t - o.t < C.reset ? o.n + 1 : 0; l[key] = { n, t: this.t }; return Math.max(C.floor, C[key] ** n); }
   stash(user, key, n) { const m = this.pend.get(user.id) || {}; m[key] = (m[key] || 0) + n; this.pend.set(user.id, m); }
-  joined(h) { const m = this.pend.get(h.user.id); if (!m) return; this.pend.delete(h.user.id); for (const k in m) { this.queue(h, k, m[k], 1.2); this.emit('gift', { hole: h, key: k, n: m[k] }); } }
+  joined(h) { const m = this.pend.get(h.user.id); if (!m) return; this.pend.delete(h.user.id); for (const k in m) { this.queue(h, k, m[k], 1.2); this.got(h, k, m[k]); } }
   S(h) { return h.sk ||= { q: [], on: {}, ch: null }; }
   queue(h, key, n, wait = 0) {
     const s = this.S(h); h.flash = Math.max(h.flash, 0.9); this.sfx('confirm');
@@ -58,10 +64,10 @@ export class Skills {
     const s = this.S(h), l = s.bufs ||= [], o = l.find(b => b.key === key); if (o) { o.t += T0; o.T = Math.max(o.T, o.t); return; } // 同类延长时间，不叠倍率
     const b = { key, ...BUFFS[key], t: T0, T: T0, m: 0.3, r: 0.4, aura: key === 'dash' ? null : this.stage.aura(h, key) }; l.push(b); if (key === 'super') { let n = 0; for (const [id, t] of this.users) if (id !== h.user.id && this.t - t <= T.SOLO) n++; b.foes = new Map(); b.age = 0; b.need = clamp(Math.ceil(n * T.COUP.share), T.COUP.min, T.COUP.max); this.fireworks(h); } { this.stage.wave(h, h.r, h.r * 3.2, 0.55, '#ffffff'); this.fx.burst(h.x, 1, h.z, h.color, 26, 1 + h.r * 0.25); this.sfx('power', h); h.chomp = 1; }
   }
-  stepBuffs(h, s, dt) {
+  stepBuffs(h, s, dt, rush = 1) {
     if (!s.bufs) return; let boost = 1, speed = 1, dye = ''; const free = !s.ch && !s.go;
     for (const b of s.bufs) {
-      b.t -= dt; if (b.foes && (b.age += dt) >= T.COUP.keep && b.foes.size >= b.need) this.dethrone(h, b); if (b.t <= 0) { this.stage.kill(b.aura); continue; } boost = Math.max(boost, b.boost); speed = Math.max(speed, b.speed || 1); dye = { gulp: 'volt', boom: 'love', super: 'cosmic', twin: 'rainbow' }[b.key] || dye;
+      b.t -= b.key === 'super' ? dt * rush : dt; if (b.foes && (b.age += dt) >= T.COUP.keep && b.foes.size >= b.need) this.dethrone(h, b); if (b.t <= 0) { this.stage.kill(b.aura); continue; } boost = Math.max(boost, b.boost); speed = Math.max(speed, b.speed || 1); dye = { gulp: 'volt', boom: 'love', super: 'cosmic', twin: 'rainbow' }[b.key] || dye;
       if (b.mag && free && (b.m -= dt) <= 0) { b.m = b.mag[0]; const R = T.suck(h.r) * b.mag[1]; let best = null, bs = -1e9; for (const [it, d] of this.near(h, R)) if (this.edible(h, it) && !it.linked && d > h.r * 0.7) { const q = it.pts * 1.5 - d; if (q > bs) { bs = q; best = it; } } if (best) this.pull(h, best, 0.6, 3 + h.r * 0.3); }
       if (b.rain && (b.r -= dt) <= 0 && b.t > 1.2) { b.r = b.rain[0]; this.food(h, ['burger', 'donut', 'icecone'], Math.round(b.rain[1] + h.score * b.rain[2])); }
       if (b.key === 'dash' && (b.tr = (b.tr || 0) - dt) <= 0 && hyp(h.vx, h.vz) > 2) { b.tr = 0.09; b.hue = ((b.hue || 0) + 0.07) % 1; this.stage.trail(h, `hsl(${b.hue * 360 | 0},95%,62%)`); }
@@ -171,7 +177,7 @@ export class Skills {
 
   /* ---------- 礼物技能（返回 true 表示结束） ---------- */
   tongue(h, n) {
-    const a = { n, t: 0, i: 0, first: true }; const next = () => { if (a.i % T.GRABS === 0) a.mul = this.combo(h, 'tongue'); const R = T.suck(h.r) * 2, l = this.lockOf(h); let b = null, bs = -1e9; for (const [it, d] of this.near(h, R)) { if (!this.edible(h, it) || (it !== l && it.r > Math.max(0.95, h.r * 0.85))) continue; const s = (it === l ? 1e4 : 0) + it.pts * 3 - d; if (s > bs) { bs = s; b = it; } } if (b) this.city.hold(b); else { const an = Math.random() * 6.28; b = this.city.prop('lamp', h.x + Math.cos(an) * (h.r + 3), h.z + Math.sin(an) * (h.r + 3), { label: 'prop', s: 0.8 + h.r * 0.08 }); } a.it = b; a.x = b.x; a.z = b.z; a.t = 0; a.hit = false; a.y = Math.min(b.h * 0.55, 3); h.look = b; this.sfx('boing', h, a.i++); };
+    const a = { n, t: 0, i: 0, first: true }; const next = () => { if (a.i % T.GRABS === 0) a.mul = this.combo(h, 'tongue'); const R = T.suck(h.r) * (2 + Math.min(1.5, a.i * 0.05)), l = this.lockOf(h); let b = null, bs = -1e9; for (const [it, d] of this.near(h, R)) { if (!this.edible(h, it) || (it !== l && it.r > Math.max(0.95, h.r * 0.85))) continue; const s = (it === l ? 1e4 : 0) + it.pts * 3 - d; if (s > bs) { bs = s; b = it; } } if (b) this.city.hold(b); else { const an = Math.random() * 6.28; b = this.city.prop(['donut', 'burger', 'icecone'][a.i % 3], h.x + Math.cos(an) * (h.r + 3), h.z + Math.sin(an) * (h.r + 3), { s: 0.8 + h.r * 0.12 }); b.pts = Math.round(4 + h.r); } /* 附近舔光了：凭空变出加分零食 */ a.it = b; a.x = b.x; a.z = b.z; a.t = 0; a.hit = false; a.y = Math.min(b.h * 0.55, 3); h.look = b; this.sfx('boing', h, a.i++); };
     a.obj = this.stage.tongue(h.color); next();
     a.step = dt => {
       a.t += dt; const quick = a.i > 1, t0 = quick ? 0 : 0.1, t1 = quick ? 0.1 : 0.35, t2 = quick ? 0.25 : 0.6, it = a.it, from = [h.x, 0.1, h.z], tw = [a.x, a.y, a.z]; let p;
@@ -218,7 +224,7 @@ export class Skills {
   free(h) { h.noEat = false; h.look = null; h.mood = ''; h.sqT = { x: 1, z: 1 }; h.fat = 0; if (!h.stuck) h.ctl = null; }
   // 分身大风车：魔镜照出黑洞 → 碎裂炸出一圈彩色分身 → 绕着本体高速转、边转边吃 → 逐个跳回嘴里合体
   twin(h) {
-    const Q = T.TWIN; h.mirror = true; const IN = 1.5, OUT = IN + 0.7, END = OUT + Q.spin, a = { t: 0, ws: [], n: 0, v: 0, an: Math.random() * 6.283, k: 0 }, mul = this.combo(h, 'twin'), C = ['#ff4f7b', '#ffc91f', '#35cf7c', '#1fc4d6', '#a06bff'], M = ['star', 'love', 'cross', 'wide', 'dizzy']; h.twins = []; this.sfx('box', h); a.mirror = this.stage.mirror(h, a, IN);
+    const Q = T.TWIN; h.mirror = true; const IN = 1.5, OUT = IN + 0.7, END = OUT + Q.spin, a = { t: 0, ws: [], n: 0, v: 0, an: Math.random() * 6.283, k: 0 }, mul = this.combo(h, 'twin'), C = ['#ff4f7b', '#ffc91f', '#35cf7c', '#1fc4d6', '#a06bff'], M = ['star', 'love', 'cross', 'wide', 'dizzy']; h.twins = []; this.sfx('box', h); a.mirror = this.stage.mirror(h, a, IN); a.mirror.rate = () => a.rate || 1;
     a.step = dt => {
       a.t += dt; const t = a.t;
       if (t < IN) { if (t > 0.35) h.look = { x: h.x - Math.sin(this.yaw()) * 9, z: h.z - Math.cos(this.yaw()) * 9 }; return; }
@@ -353,16 +359,18 @@ export class Skills {
     this.t += dt; const play = this.g.phase === 'play', { stage } = this;
     for (const h of this.g.holes) {
       const s = h.sk; if (!s) continue; if (h.dead) { this.clear(h, true); continue; } if (!play) continue;
-      this.stepBuffs(h, s, dt); if (s.jobs) for (const j of [...s.jobs]) if (j.step(dt)) s.jobs.splice(s.jobs.indexOf(j), 1);
+      this.stepBuffs(h, s, dt, s.on.main?.sup ? s.on.main.rate || 1 : 1); if (s.jobs) for (const j of [...s.jobs]) if (j.step(dt)) s.jobs.splice(s.jobs.indexOf(j), 1);
       if (s.go) { const g = s.go; g.t += dt; const u = Math.min(1, g.t / 0.9), d = hyp(g.it.x - h.x, g.it.z - h.z), stop = h.r * 0.55 + g.it.r * 0.6; h.look = g.it; const v = d > stop ? Math.min(60, (d - stop) / Math.max(0.05, 0.9 - g.t) + 3) : 0; h.ctl = { x: (g.it.x - h.x) / (d || 1) * v, z: (g.it.z - h.z) / (d || 1) * v }; if (d <= stop + 0.3 || g.t > 1.6) { s.go = null; h.noEat = !!s.on.main; h.look = null; this.city.release(g.it); this.start(h, g.it, 'gift'); } }
-      if (s.ch) this.stepCh(s.ch, dt); const stuck = !!(s.ch || s.go);
-      for (const lane in s.on) { const a = s.on[lane]; if (!a || (stuck && lane !== 'twin')) continue; if (a.step(dt)) { a.cancel(); s.on[lane] = null; } }
-      for (const e of [...s.q]) {
+      if (s.ch) this.stepCh(s.ch, s.ch.kind === 'free' && s.ch.phase !== 'ok' && this.waiting(s, 'main').top >= 99 ? dt * 3 : dt); // 贵的礼物在等：自然挑战尽快收尾
+      const stuck = !!(s.ch || s.go);
+      for (const lane in s.on) { const a = s.on[lane]; if (!a || (stuck && lane !== 'twin')) continue; this.rush(s, lane, a, dt); if (a.step(dt * a.rate)) { a.cancel(); s.on[lane] = null; } else if (a.rate > 1 && h.ctl && lane === 'main') { h.ctl = { x: h.ctl.x * a.rate, z: h.ctl.z * a.rate }; } }
+      // 贵的先演；贵的还在等镜头时，便宜的不抢同一条演出通道
+      let held = false; for (const e of s.q.length > 1 ? [...s.q].sort((p, q) => GIFTS[q.key].cost - GIFTS[p.key].cost) : [...s.q]) {
         const G = GIFTS[e.key]; if (this.t < e.at) continue; if (this.g.time < this.dur(e.key) + 0.4) { s.q.splice(s.q.indexOf(e), 1); this.stash(h.user, e.key, e.n); this.say(h.user, 'giftNext', e.key); continue; }
-        if (!e.go && !(e.key === 'gulp' && s.ch) && !this.onAir(h) && this.t - e.at < 2.4) continue; e.go = true; s.rec ||= { tr: h.tr, n: h.eaten };
+        if (!e.go && !(e.key === 'gulp' && s.ch) && !this.onAir(h) && this.t - e.at < 2.4) { if (G.lane === 'main') held = true; continue; } if (held && (G.lane === 'main' || G.lane === 'gulp')) continue; e.go = true; s.rec ||= { tr: h.tr, n: h.eaten };
         if (e.key === 'gulp') { if (s.go || h.air || s.on.main?.sup || s.on.main?.party || s.on.main?.t < 0.1 || !this.gulp(h)) continue; this.sfx('gift', h); if (--e.n <= 0) s.q.splice(s.q.indexOf(e), 1); continue; }
-        if (s.on[G.lane] || h.air || (stuck && G.lane !== 'twin')) continue; this.sfx('gift', h);
-        if (e.key === 'tongue') { s.on.tongue = this.tongue(h, e.n * T.GRABS); e.n = 0; } else { s.on[G.lane] = this[e.key](h); e.n--; } this.emit('cast', { hole: h, key: e.key }); if (e.n <= 0) s.q.splice(s.q.indexOf(e), 1);
+        if (s.on[G.lane] || h.air || (stuck && G.lane !== 'twin')) { if (G.lane === 'main') held = true; continue; } this.sfx('gift', h);
+        if (e.key === 'tongue') { s.on.tongue = this.tongue(h, e.n * T.GRABS); e.n = 0; } else { s.on[G.lane] = this[e.key](h); s.on[G.lane].key = e.key; e.n--; } this.emit('cast', { hole: h, key: e.key }); if (e.n <= 0) s.q.splice(s.q.indexOf(e), 1);
       }
       h.busy = !!(s.ch || s.go || s.on.main || s.on.twin || s.on.tongue || h.armor);
       // 礼物战报：全部演完后汇总这一轮长大多少、吃了多少
@@ -372,8 +380,14 @@ export class Skills {
     if (this.pads) this.pads = this.pads.filter(({ p, it }) => { const live = it.state === GONE || it.state === 1; if (!live) this.city.drop(p); return live; });
     stage.update(dt);
   }
+  // 同一条通道上还在等的礼物：个数与最高价
+  waiting(s, lane) { let n = 0, top = 0; for (const e of s.q) { const l = GIFTS[e.key].lane; if (l === lane || (lane === 'main' && l === 'gulp')) { n += e.n; top = Math.max(top, GIFTS[e.key].cost); } } return { n, top }; }
+  rush(s, lane, a, dt) {
+    const key = a.key || lane, w = this.waiting(s, lane); if (lane === 'tongue') w.n = Math.max(0, Math.ceil(a.n / T.GRABS) - 2) / 4;
+    const max = T.RUSH[key], k = !w.n ? 1 : w.top > GIFTS[key].cost ? max * T.RUSH.vip : 1 + (max - 1) * Math.min(1, 0.4 + 0.2 * w.n); a.rate = (a.rate || 1) + (k - (a.rate || 1)) * Math.min(1, dt * 5); if (Math.abs(a.rate - 1) < 0.01) a.rate = 1;
+  }
   // 当前正在演出的技能（给名牌显示）
-  showing(h) { const s = h.sk; if (!s) return null; const r = { q: s.q }; if (s.ch?.kind === 'gift' || s.go) r.key = 'gulp'; else for (const [l, k] of [['main', null], ['twin', 'twin'], ['tongue', 'tongue']]) if (s.on[l]) { r.key = k || (s.on.main.party ? 'party' : s.on.main.sup ? 'super' : s.on.main.love ? 'boom' : 'dash'); break; } const bf = (s.bufs || []).filter(b => b.key !== 'dash').sort((a, b) => GIFTS[b.key].cost - GIFTS[a.key].cost)[0]; if (bf && (!r.key || r.key === bf.key || GIFTS[bf.key].cost >= GIFTS[r.key].cost)) { r.key = bf.key; r.left = bf.t; r.u = bf.t / bf.T; } if (!r.key && s.q[0]) r.key = s.q[0].key; r.n = s.q.reduce((n, e) => n + (e.key === r.key ? e.n : 0), 0) + (r.key === 'tongue' && s.on.tongue ? s.on.tongue.n : 0); return r.key ? r : null; }
+  showing(h) { const s = h.sk; if (!s) return null; const r = { q: s.q }; if (s.ch?.kind === 'gift' || s.go) r.key = 'gulp'; else for (const [l, k] of [['main', null], ['twin', 'twin'], ['tongue', 'tongue']]) if (s.on[l]) { r.key = k || (s.on.main.party ? 'party' : s.on.main.sup ? 'super' : s.on.main.love ? 'boom' : 'dash'); break; } const bf = (s.bufs || []).filter(b => b.key !== 'dash').sort((a, b) => GIFTS[b.key].cost - GIFTS[a.key].cost)[0]; if (bf && (!r.key || r.key === bf.key || GIFTS[bf.key].cost >= GIFTS[r.key].cost)) { r.key = bf.key; r.left = bf.t; r.u = bf.t / bf.T; } if (!r.key && s.q[0]) r.key = s.q[0].key; r.n = s.q.reduce((n, e) => n + (e.key === r.key ? e.n : 0), 0) + (r.key === 'tongue' && s.on.tongue ? Math.ceil(s.on.tongue.n / T.GRABS) : 0); r.fast = Object.values(s.on).some(a => a?.rate > 1.15); return r.key ? r : null; }
   // 撤下某个黑洞的全部技能；out：被吞出局，未执行的礼物留到重新加入
   clear(h, out) {
     const s = h.sk; if (!s) return; for (const j of s.jobs || []) { if (j.it) this.city.release(j.it); j.off?.(); } s.jobs = []; if (s.go) this.city.release(s.go.it); s.go = null;

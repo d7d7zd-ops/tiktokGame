@@ -23,6 +23,10 @@ export const TUNE = {
   LOVE: { line: 14, recruit: 0.29, jump: 0.35, range: 3, time: 19 }, // 恋爱脑：队伍上限、招募间隔、跳洞间隔、魅惑半径倍数、持续秒数
   SLAM: { range: 2.1, max: 12 },  // 打嗝火箭落地：波及半径倍数、最多吃几件
   CANDY: [7, 0.006],  // 每根仙女棒最后附赠的甜筒：[基础分, 当前分数百分比]
+  // 有礼物排队时，当前演出最快加速到几倍；后面等着更贵的礼物时再乘 vip。只加快演出，吃到的件数基本不变
+  RUSH: { tongue: 3, dash: 2, twin: 2, boom: 2, party: 1.5, super: 1.3, vip: 1.5 },
+  // 连击：gap 秒内续上算同一轮，到达 tiers 各来一次爆点
+  STREAK: { gap: 6, tiers: [10, 30, 66, 99] },
   // 小礼物连送递减：第 n 个的得分 × 系数^n，不低于 floor；隔 reset 秒没再送则恢复。99 钻及以上不递减
   COMBO: { tongue: 0.98, dash: 0.75, twin: 0.65, floor: 0.4, reset: 40 },
   // 大体型放缓：半径超过 from 后，普通进食得分 × (from / 半径)^pow；礼物吃到的不打折

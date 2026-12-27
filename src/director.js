@@ -24,7 +24,7 @@ export class Director {
     if (calm) this.shot.until = Math.max(this.shot.until, this.t + 0.2);
     if (game.phase === 'rest') { if (this.shot.type !== 'wide') this.cut({ type: 'wide' }, 60); }
     else if ((lost && age > 1.5) || this.t > this.shot.until || (!calm && q0?.pr >= 4 && age > 1 && ((this.shot.pr || 0) < 4 || (q0.pr >= 5 && this.shot.pr < q0.pr) || age > this.shot.hold * 0.75)) || (!calm && q0?.pr >= 2 && age > 4.5 && (this.shot.pr || 0) < 4)) {
-      const q = this.queue.shift();
+      const q = this.queue.shift(), o = this.shot, left = this.t < o.until ? o.until - this.t : 0; if (q && o.hole && !lost && (o.pr || 0) >= 4 && left > 5) this.queue.push({ shot: o, hold: left, pr: o.pr, at: this.t }); // 被更贵的礼物抢镜，演完再切回来
       if (q) this.cut(q.shot, q.hold);
       else if (live.length) { // 轮播：榜一 → 随机选手 → … → 全景
         const i = this.n++ % 6; const L = game.leader && !game.leader.dead ? game.leader : live[0]; const rest = live.filter(h => h !== this.shot.hole && h !== L).sort((a, b) => b.score - a.score);

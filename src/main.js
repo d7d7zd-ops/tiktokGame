@@ -31,7 +31,7 @@ const city = new City(scene, 11), fx = new FX(scene), dir = new Director(camera)
 const near = h => { const p = dir.pose; return Math.hypot(h.x - p.x, h.z - p.z) < p.dist * 0.5 && p.dist < 295; };
 const sfx = new Sfx(near); if (Q.get('mute') === '1') sfx.on = false;
 const game = new Game(scene, city, fx, (type, d) => {
-  if (type === 'gift') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, GIFTS[d.key].hold + (d.key === 'tongue' ? Math.min(12, d.n * 0.75) : 0), 4 + GIFTS[d.key].cost / 1000);
+  if (type === 'gift') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, GIFTS[d.key].hold + (d.key === 'tongue' ? Math.min(12, d.n * 0.75) : 0), (GIFTS[d.key].cost >= 99 ? 5 : 4) + GIFTS[d.key].cost / 1000);
   if (type === 'slam' && d.hole === dir.focus) dir.shake = 1;
   if (type === 'dethrone' && d.hole === dir.focus) dir.shake = 1;
   if (type === 'partyBoom' && d.hole === dir.focus) dir.shake = 1;
@@ -43,6 +43,7 @@ const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'eat') { hud.pop(d.hole, Math.round(d.pts)); if (d.hole === dir.focus && d.item.pts >= 90) dir.shake = d.hole.giant ? Math.max(dir.shake, 0.42) : Math.min(1, 0.4 + d.item.pts / 320); }
   if (type === 'kill') { if (d.hole === dir.focus || d.victim === dir.focus) dir.shake = 0.8; if (d.victim.score > 60) dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 7, 2); }
 }, { stage: new Stage(scene), sfx: sfx.play, onAir: h => dir.focus === h && dir.k > 0.75, yaw: () => dir.pose.yaw, delay: +(Q.get('delay') || 0) });
+hud.onGulp = (h, key) => { h.chomp = 1; h.sq.x = h.sq.z = 1.1 + Math.min(0.14, GIFTS[key].cost / 2500); fx.burst(h.x, 1, h.z, '#ffe27a', GIFTS[key].cost >= 99 ? 26 : 9, 1 + h.r * 0.13); sfx.play('take', h); };
 dir.onCut = s => hud.cut(s); hud.cut(dir.shot);
 const bots = Q.get('bots') === '0' ? null : new Bots(game, +(Q.get('bots') || 18));
 if (Q.get('ws')) connect(Q.get('ws'), e => { e.user.demo = false; game.handle(e); });

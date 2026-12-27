@@ -18,7 +18,7 @@ export class Stage {
   // fn(u, dt, obj)：u 为 0→1 的进度；返回 true 提前结束
   anim(obj, life, fn, parent = this.scene) { parent.add(obj); const e = { obj, life, t: 0, fn, parent }; this.list.push(e); fn?.(0, 0, obj); return e; }
   kill(e) { if (!e || e.dead) return; e.dead = true; e.off?.(); e.parent.remove(e.obj); e.obj.traverse(o => { if (o.userData.own) o.material.dispose(); }); }
-  update(dt) { for (const e of this.list) { if (e.dead) continue; e.t += dt; if (e.t >= e.life || e.fn?.(Math.min(1, e.t / e.life), dt, e.obj)) this.kill(e); } this.list = this.list.filter(e => !e.dead); }
+  update(dt) { for (const e of this.list) { if (e.dead) continue; const d = dt * (e.rate?.() || 1); e.t += d; if (e.t >= e.life || e.fn?.(Math.min(1, e.t / e.life), d, e.obj)) this.kill(e); } this.list = this.list.filter(e => !e.dead); }
   mesh(g, m) { const o = new THREE.Mesh(g, m); o.userData.own = true; return o; }
   // 从 a 指向 b 的拉伸体
   span(o, a, b, r) { _a.set(...a); _b.set(...b); o.position.copy(_a); o.lookAt(_b); o.scale.set(r, r, Math.max(0.01, _a.distanceTo(_b))); }

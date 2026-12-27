@@ -96,7 +96,7 @@ export class Hole {
     const sp = Math.hypot(this.vx, this.vz); if (sp > 0.3 && !this.look) { this.lx += (this.vx / sp - this.lx) * Math.min(1, dt * 5); this.lz += (this.vz / sp - this.lz) * Math.min(1, dt * 5); }
     const c = Math.cos(yaw), s = Math.sin(yaw), fx = this.lx * c - this.lz * s, fz = this.lx * s + this.lz * c;
     this.blink -= dt; if (this.blink < -0.14) this.blink = 1.5 + Math.random() * 4; const bl = this.blink < 0 ? 1 : 0;
-    const md = this.mood;
+    this.glee = Math.max(0, (this.glee || 0) - dt); const md = this.mood || (this.glee > 0 ? 'star' : '');
     this.eyes.forEach(({ pu, lid, e, star, heart }, i) => { pu.rotation.set(-0.55 + fz * 0.42, fx * 0.62, 0, 'YXZ'); lid.rotation.x = bl ? 0.75 : -0.62 + this.chomp * 0.35 + (this.hunting ? 0.2 : 0); lid.rotation.z = (i ? 1 : -1) * (this.hunting ? 0.3 : -0.06); const k = (1 + this.chomp * 0.12) * (md === 'wide' ? 1.22 : md === 'in' ? 0.72 : 1) * (this.odd ? (i ? 1.25 : 0.8) : 1); e.scale.set(k, k * (1 - bl * 0.1), k);
       e.position.y += (0.25 + this.up[i] - e.position.y) * Math.min(1, dt * 16); star.visible = md === 'star'; heart.visible = md === 'love'; if (md === 'love') heart.scale.setScalar(0.17 * (1 + 0.16 * Math.sin(t * 9))); pu.visible = md !== 'star' && md !== 'love'; if (md === 'star') star.rotation.z = t * 2;
       if (md === 'cross') pu.rotation.set(-0.15, i ? -0.62 : 0.62, 0, 'YXZ'); else if (md === 'uneven') pu.rotation.set(-0.2, Math.sin(t * 5 + i * 2.4) * 0.7, 0, 'YXZ'); else if (md === 'dizzy') pu.rotation.set(Math.sin(t * 13 + i * 3) * 0.6, Math.cos(t * 13 + i * 3) * 0.6, 0, 'YXZ'); else if (md === 'back') pu.rotation.set(-0.95, 0, 0, 'YXZ');
