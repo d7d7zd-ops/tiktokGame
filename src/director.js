@@ -24,7 +24,7 @@ export class Director {
     const q0 = this.queue[0], calm = game.phase === 'play' && game.time < 3 && !lost; // 终场最后 3 秒不抢镜
     if (calm) this.shot.until = Math.max(this.shot.until, this.t + 0.2);
     if (game.phase === 'rest') { if (this.shot.type !== 'wide') this.cut({ type: 'wide' }, 60); }
-    else if ((lost && age > 1.5) || this.t > this.shot.until || (!calm && q0?.pr >= 4 && age > 1 && ((this.shot.pr || 0) < 4 || (q0.pr >= 5 && this.shot.pr < 5) || age > this.shot.hold * 0.75)) || (!calm && q0?.pr >= 2 && age > 4.5 && (this.shot.pr || 0) < 4)) {
+    else if ((lost && age > 1.5) || this.t > this.shot.until || (!calm && q0?.pr >= 4 && age > 1 && ((this.shot.pr || 0) < 4 || (q0.pr >= 5 && this.shot.pr < q0.pr) || age > this.shot.hold * 0.75)) || (!calm && q0?.pr >= 2 && age > 4.5 && (this.shot.pr || 0) < 4)) {
       const q = this.queue.shift();
       if (q) this.cut(q.shot, q.hold);
       else if (live.length) { // 轮播：榜一 → 随机选手 → … → 全景

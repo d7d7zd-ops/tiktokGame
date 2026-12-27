@@ -28,11 +28,12 @@ scene.add(new THREE.HemisphereLight('#cfe6ff', '#d3aede', 1.95));
 const sun = new THREE.DirectionalLight('#ffe2b0', 3.1), SUN = new THREE.Vector3(-0.62, 0.95, 0.42).normalize(); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1536 : 3072); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; sun.shadow.intensity = 0.86; scene.add(sun, sun.target);
 
 const city = new City(scene, 11), fx = new FX(scene), dir = new Director(camera), hud = new Hud(document.getElementById('hud'), Q.get('lang') || 'zh');
-const near = h => { const p = dir.pose; return Math.hypot(h.x - p.x, h.z - p.z) < p.dist * 0.5 && p.dist < 240; };
+const near = h => { const p = dir.pose; return Math.hypot(h.x - p.x, h.z - p.z) < p.dist * 0.5 && p.dist < 295; };
 const sfx = new Sfx(near); if (Q.get('mute') === '1') sfx.on = false;
 const game = new Game(scene, city, fx, (type, d) => {
-  if (type === 'gift' && d.key !== 'pizza') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, GIFTS[d.key].hold + (d.key === 'tongue' ? Math.min(8, d.n * 0.25) : 0), 4 + GIFTS[d.key].cost / 1000);
-  if (type === 'pizza') dir.want({ type: 'spot', x: d.show.x, z: d.show.z, y: 0, dist: 74, show: d.show }, 12, 5);
+  if (type === 'gift' && d.key !== 'pizza') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, GIFTS[d.key].hold + (d.key === 'tongue' ? Math.min(12, d.n * 0.75) : 0), 4 + GIFTS[d.key].cost / 1000);
+  if (type === 'king') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 16, 6);
+  if (type === 'pizza') dir.want({ type: 'spot', x: d.show.x, z: d.show.z, y: 0, dist: 74, show: d.show }, 11, 5);
   if (type === 'challenge') dir.want({ type: 'follow', hole: d.ch.h, tag: 'player' }, d.ch.left + 3, d.ch.kind === 'gift' || d.ch.h.user.demo === false ? 4 : 2);
   if (type === 'chWin' && d.ch.h === dir.focus) dir.shake = 0.7;
   if (type !== 'eat' || d.hole === dir.focus) hud.on(type, d);
@@ -70,10 +71,10 @@ function step(dt) { bots?.update(dt); game.step(dt, dir.pose.yaw); city.update(d
 function draw(dt) {
   placeSun(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); city.sync(frustum);
   const h = dir.focus; if (h && !h.dead) { foc.set(h.x, 0.5, h.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (h.r * 1.5 + 2.2) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - h.r * 0.6); } else if (dir.shot.type === 'spot' && dir.k > 0.5) { foc.set(dir.shot.x, 6, dir.shot.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, 11.5 / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - 4); } else U.uFocus.value.z = 0;
-  lens.uniforms.uTilt.value = dir.pose.dist > 250 ? 0.55 : 1; hud.update(dt, game, camera, W, H, dir); composer.render(dt);
+  lens.uniforms.uTilt.value = dir.pose.dist > 300 ? 0.55 : 1; hud.update(dt, game, camera, W, H, dir); composer.render(dt);
 }
 { // 预热礼物道具的模型与着色器，避免首次送礼卡顿
-  const w = ['duck', 'tyre', 'pot', 'donut', 'chef', 'lid', 'lamp', 'cone', 'base', 'slice', 'crust', 'houseA', 'houseB', 'shopDonut', 'shopBurger', 'shopCafe', 'aptB', 'tree', 'pine', 'blossom', 'clock'].map(t => city.prop(t, 0, 0, { y: -400 })); draw(0); w.forEach(p => city.drop(p)); city.props = [];
+  const w = ['duck', 'tyre', 'pot', 'donut', 'chef', 'lid', 'lamp', 'cone', 'base', 'slice', 'crust', 'houseA', 'houseB', 'shopDonut', 'shopBurger', 'shopCafe', 'aptB', 'tree', 'pine', 'blossom', 'clock', 'burger', 'icecone', 'pslice'].map(t => city.prop(t, 0, 0, { y: -400 })); draw(0); w.forEach(p => city.drop(p)); city.props = [];
 }
 const clock = new THREE.Clock(); let auto = Q.get('manual') !== '1';
 renderer.setAnimationLoop(() => { const dt = Math.min(0.05, clock.getDelta()); if (auto) { step(dt); draw(dt); } });

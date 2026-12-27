@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { HOLE_STENCIL, U } from './toon.js';
+import { BIG, MAX } from './gifts.js';
 
 export const COLORS = ['#ff4f7b', '#ff8a2b', '#ffc91f', '#35cf7c', '#1fc4d6', '#3d8bff', '#8d5bff', '#ff62d0', '#ff5b45', '#a6dc2e'];
 const G = {
@@ -50,7 +51,7 @@ let uid = 0;
 export class Hole {
   constructor(scene, user, color) {
     this.id = ++uid; this.user = user; this.color = color; this.scene = scene;
-    this.x = this.z = 0; this.vx = this.vz = 0; this.score = 0; this.r = 0.01; this.tr = 1.5; this.dead = false; this.think = 0; this.chomp = 0; this.blink = 2 + Math.random() * 3; this.born = 0; this.goal = null; this.sink = 0; this.lx = 0; this.lz = 1; this.kills = 0; this.y = 0; this.flash = 0; this.mood = ''; this.look = null; this.up = [0, 0]; this.sq = { x: 1, z: 1 }; this.sqT = { x: 1, z: 1 }; this.fat = 0; this.ring = 0; this.hat = 0; this.assists = 0;
+    this.x = this.z = 0; this.vx = this.vz = 0; this.score = 0; this.r = 0.01; this.tr = 1.5; this.dead = false; this.think = 0; this.chomp = 0; this.blink = 2 + Math.random() * 3; this.born = 0; this.goal = null; this.sink = 0; this.lx = 0; this.lz = 1; this.kills = 0; this.y = 0; this.flash = 0; this.mood = ''; this.look = null; this.up = [0, 0]; this.sq = { x: 1, z: 1 }; this.sqT = { x: 1, z: 1 }; this.fat = 0; this.ring = 0; this.hat = 0; this.assists = 0; this.boost = 1; this.speed = 1; this.eaten = 0; this.dye = '';
     const g = this.group = new THREE.Group(), c = new THREE.Color(color), uni = { uC: { value: c }, uTime: U.uTime };
     const M = (geo, mat, p = g) => { const m = new THREE.Mesh(geo, mat); p.add(m); return m; };
     this.mask = M(G.disc, maskMat); this.mask.renderOrder = -10; this.mask.position.y = 0.12;
@@ -75,13 +76,18 @@ export class Hole {
     const jb = M(G.ball, ruby, this.crown); jb.scale.set(0.07, 0.07, 0.04); jb.position.set(0, 0, 0.27); this.crown.visible = false; this.crownS = 0;
     scene.add(g);
   }
+  // 增益期间的嘴唇染色：volt 电光、love 粉、rainbow 彩虹
+  dyeLip(t) {
+    const m = this.lipMat, d = this.dye; if (!d) { if (this.dyed) { m.color.set(this.color); m.emissive.set(this.color); this.dyed = false; } return; } this.dyed = true;
+    if (d === 'rainbow') m.color.setHSL(t * 0.45 % 1, 0.95, 0.58); else if (d === 'volt') m.color.set(Math.sin(t * 23) > 0.2 ? '#fff27a' : '#ffc400'); else m.color.set('#ff5c9e').lerp(new THREE.Color('#ffb3d4'), 0.5 + 0.5 * Math.sin(t * 6)); m.emissive.copy(m.color); m.emissiveIntensity = Math.max(m.emissiveIntensity, 0.45);
+  }
   onTray() { this.mask.material = trayMask; this.mask.renderOrder = -9; return this; }
   static radius(score) { return 1.5 * Math.pow(1 + score / 14, 0.37); }
-  gain(p) { this.score += p; this.tr = Math.min(17, Hole.radius(this.score)); this.chomp = Math.min(1, this.chomp + 0.25 + p / 120); }
+  gain(p) { this.score += p; this.tr = Math.min(MAX, Hole.radius(this.score)); this.chomp = Math.min(1, this.chomp + 0.25 + p / 120); }
   // yaw：镜头方位角，脸始终朝向观众
   update(dt, yaw, leader, t) {
-    this.born += dt; const pop = this.dead ? 0 : this.tr; this.r += (pop - this.r) * (1 - Math.exp(-dt * (this.dead ? 5 : 4))); this.chomp = Math.max(0, this.chomp - dt * 2.6);
-    const g = this.group, q = Math.sin(this.chomp * 9) * this.chomp * 0.09; for (const a of ['x', 'z']) this.sq[a] += (this.sqT[a] - this.sq[a]) * (1 - Math.exp(-dt * 11)); g.position.set(this.x, this.y + 0.02 - this.sink, this.z); g.scale.set(this.r * this.sq.x, this.r, this.r * this.sq.z); this.flash = Math.max(0, this.flash - dt); this.lipMat.emissiveIntensity = 0.16 + (this.flash > 0 ? 0.55 + 0.35 * Math.sin(t * 16) : 0); this.ring = Math.max(0, this.ring - dt); this.stripes.visible = this.ring > 0;
+    this.born += dt; const pop = this.dead ? 0 : Math.min(Math.max(BIG, this.tr), this.tr * this.boost); this.r += (pop - this.r) * (1 - Math.exp(-dt * (this.dead ? 5 : 4))); this.chomp = Math.max(0, this.chomp - dt * 2.6);
+    const g = this.group, q = Math.sin(this.chomp * 9) * this.chomp * 0.09; for (const a of ['x', 'z']) this.sq[a] += (this.sqT[a] - this.sq[a]) * (1 - Math.exp(-dt * 11)); g.position.set(this.x, this.y + 0.02 - this.sink, this.z); g.scale.set(this.r * this.sq.x, this.r, this.r * this.sq.z); this.flash = Math.max(0, this.flash - dt); this.lipMat.emissiveIntensity = 0.16 + (this.flash > 0 ? 0.55 + 0.35 * Math.sin(t * 16) : 0); this.dyeLip(t); this.ring = Math.max(0, this.ring - dt); this.stripes.visible = this.ring > 0;
     this.mask.position.y = 0.12 / Math.max(this.r, 0.1); const D = 1.75; this.wall.scale.y = D; this.floor.position.y = -D; this.floor.scale.setScalar(0.81);
     this.lip.scale.set(1 + q * 0.5, 1 + q * 4 + Math.sin(t * 3 + this.id) * 0.06 + this.fat + (this.ring > 0 ? 0.7 : 0), 1 + q * 0.5);
     this.face.rotation.y = yaw; this.face.position.y = q * 0.8 + Math.sin(t * 3 + this.id) * 0.012;
