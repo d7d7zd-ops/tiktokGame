@@ -14,7 +14,7 @@ export class Director {
   want(shot, hold, pr) { this.queue = this.queue.filter(q => q.shot.hole !== shot.hole); if (this.shot.hole && this.shot.hole === shot.hole) { this.shot.until = Math.max(this.shot.until, this.t + hold); this.shot.pr = Math.max(this.shot.pr || 0, pr); return; } this.queue.push({ shot: { ...shot, pr }, hold, pr, at: this.t }); this.queue.sort((a, b) => b.pr - a.pr); this.queue.length = Math.min(this.queue.length, 4); }
   goalPose(dt, snap) {
     const s = this.shot, l = this.live; if (s.type === 'wide') return { x: 0, z: 6, y: 0, dist: 330, pitch: 0.6, yaw: 0.6 + this.t * 0.035 };
-    const h = s.hole, a = snap ? 1 : 1 - Math.exp(-dt * 3); l.x += (h.x + h.vx * 0.45 - l.x) * a; l.z += (h.z + h.vz * 0.45 - l.z) * a; l.dist += (Math.min(h.party ? 285 : 999, (s.close ? 0.84 : h.party ? 1.3 : h.mood === 'love' ? 1.22 : 1) * this.distFor(h)) - l.dist) * (snap ? 1 : 1 - Math.exp(-dt * 1.4));
+    const h = s.hole, a = snap ? 1 : 1 - Math.exp(-dt * 3); l.x += (h.x + h.vx * 0.45 - l.x) * a; l.z += (h.z + h.vz * 0.45 - l.z) * a; l.dist += (Math.min(h.party ? 285 : 999, (s.close ? 0.84 : h.party ? 1.3 : h.twins ? 1.2 : h.mood === 'love' ? 1.22 : 1) * this.distFor(h)) - l.dist) * (snap ? 1 : 1 - Math.exp(-dt * 1.4));
     return { x: l.x, z: l.z, y: 1 + h.y * 0.5, dist: l.dist, pitch: 0.84, yaw: 0.6 + Math.sin(this.t * 0.07) * 0.22 };
   }
   update(dt, game) {

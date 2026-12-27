@@ -3,7 +3,7 @@
 export const GIFTS = {
   tongue:  { zh: '弹簧舌', en: 'Spring tongue', gift: '仙女棒', gen: 'Fairy wand', cost: 1, dur: 1.4, lane: 'tongue', hold: 5, match: ['仙女棒', 'fairy wand'] },
   dash:    { zh: '打嗝火箭', en: 'Burp rocket', gift: '能力药丸', gen: 'Power pill', cost: 10, dur: 7.4, lane: 'main', hold: 9, buff: '火箭', buffEn: 'Rocket', match: ['能力药丸', 'power pill'] },
-  twin:    { zh: '双胞胎黑洞', en: 'Twin hole', gift: '魔法镜', gen: 'Magic mirror', cost: 19, dur: 15.5, lane: 'twin', hold: 12, match: ['魔法镜', 'magic mirror'] },
+  twin:    { zh: '分身大风车', en: 'Mirror squad', gift: '魔法镜', gen: 'Magic mirror', cost: 19, dur: 15, lane: 'twin', hold: 16, buff: '合体', buffEn: 'Merged', match: ['魔法镜', 'magic mirror'] },
   gulp:    { zh: '蛇吞象', en: 'Big gulp', gift: '能量电池', gen: 'Energy cell', cost: 99, dur: 31, lane: 'gulp', hold: 16, buff: '过载', buffEn: 'Overload', match: ['能量电池', 'energy cell'] },
   boom:    { zh: '恋爱脑', en: 'Love struck', gift: '爱的爆炸', gen: 'Love blast', cost: 199, dur: 22, lane: 'main', hold: 16, buff: '万物追我', buffEn: 'Everyone loves me', match: ['爱的爆炸', 'love blast'] },
   party:   { zh: '全城蹦迪', en: 'City disco', gift: '派对话筒', gen: 'Party mic', cost: 299, dur: 23, lane: 'main', hold: 23, buff: '全城蹦迪', buffEn: 'City disco', match: ['派对话筒', 'party mic'] },
@@ -14,7 +14,7 @@ export const TUNE = {
   FREE: 1.10,         // 免费挑战：物件所需口径 / 当前口径 上限
   GIFT: 1.6,          // 蛇吞象上限
   GRABS: 3,           // 一根仙女棒甩几次舌头
-  TWIN_BAG: 11,        // 每个分身最多带回几件
+  TWIN: { n: 5, spin: 9.5, max: 40 }, // 分身大风车：分身数、转圈秒数、最多吃几件（路锥、长椅等小件不占名额）
   OPEN_CD: 20,        // 每人开启免费挑战的间隔
   BURST_CD: 12, FIND_CD: 10, LOCK: 8,
   FREE_MIN_PTS: 12,   // 小于此分值的物件不值得“卡住”
@@ -41,6 +41,7 @@ export const TUNE = {
 // rain 天降美食 [间隔秒, 基础分, 当前分数百分比]；armor 期间不会被吞；speed 移速倍率
 export const BUFFS = {
   dash:  { T: 7.2, boost: 1.12 },
+  twin:  { T: 4, boost: 1.2 }, // 合体后的余韵
   gulp:  { T: 20, boost: 1.3, mag: [0.5, 1.8], armor: true, speed: 1.25 },
   boom:  { T: 21, boost: 1.4, armor: true, speed: 1.2 },
   party: { T: 20.5, boost: 1.65, rain: [0.9, 30, 0.02], armor: true },

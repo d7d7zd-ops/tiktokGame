@@ -61,7 +61,7 @@ export class Skills {
   stepBuffs(h, s, dt) {
     if (!s.bufs) return; let boost = 1, speed = 1, dye = ''; const free = !s.ch && !s.go;
     for (const b of s.bufs) {
-      b.t -= dt; if (b.foes && (b.age += dt) >= T.COUP.keep && b.foes.size >= b.need) this.dethrone(h, b); if (b.t <= 0) { this.stage.kill(b.aura); continue; } boost = Math.max(boost, b.boost); speed = Math.max(speed, b.speed || 1); dye = { gulp: 'volt', boom: 'love', super: 'cosmic' }[b.key] || dye;
+      b.t -= dt; if (b.foes && (b.age += dt) >= T.COUP.keep && b.foes.size >= b.need) this.dethrone(h, b); if (b.t <= 0) { this.stage.kill(b.aura); continue; } boost = Math.max(boost, b.boost); speed = Math.max(speed, b.speed || 1); dye = { gulp: 'volt', boom: 'love', super: 'cosmic', twin: 'rainbow' }[b.key] || dye;
       if (b.mag && free && (b.m -= dt) <= 0) { b.m = b.mag[0]; const R = T.suck(h.r) * b.mag[1]; let best = null, bs = -1e9; for (const [it, d] of this.near(h, R)) if (this.edible(h, it) && !it.linked && d > h.r * 0.7) { const q = it.pts * 1.5 - d; if (q > bs) { bs = q; best = it; } } if (best) this.pull(h, best, 0.6, 3 + h.r * 0.3); }
       if (b.rain && (b.r -= dt) <= 0 && b.t > 1.2) { b.r = b.rain[0]; this.food(h, ['burger', 'donut', 'icecone'], Math.round(b.rain[1] + h.score * b.rain[2])); }
       if (b.key === 'dash' && (b.tr = (b.tr || 0) - dt) <= 0 && hyp(h.vx, h.vz) > 2) { b.tr = 0.09; b.hue = ((b.hue || 0) + 0.07) % 1; this.stage.trail(h, `hsl(${b.hue * 360 | 0},95%,62%)`); }
@@ -216,23 +216,36 @@ export class Skills {
   takeoff(h) { h.air = true; h.wall.material.side = THREE.DoubleSide; h.wall.material.needsUpdate = true; }
   land(h) { h.y = 0; h.air = false; h.hot = false; h.noEat = false; h.up = [0, 0]; if (h.wall.material.side !== THREE.BackSide) { h.wall.material.side = THREE.BackSide; h.wall.material.needsUpdate = true; } }
   free(h) { h.noEat = false; h.look = null; h.mood = ''; h.sqT = { x: 1, z: 1 }; h.fat = 0; if (!h.stuck) h.ctl = null; }
-  twin(h) { // 两只分身，各走一侧
-    h.twins = []; const mul = this.combo(h, 'twin'), l = [this.one(h, 1, mul), this.one(h, -1, mul)]; let n = 0; this.sfx('split', h);
-    return { step: dt => { for (const a of l) if (!a.over && a.step(dt)) { n += a.bag.length; a.cancel(); a.over = true; } if (l.every(a => a.over)) { this.emit('twinBack', { hole: h, n }); return true; } }, cancel: () => { for (const a of l) if (!a.over) { a.cancel(); a.over = true; } h.twins = null; } };
-  }
-  one(h, sd, mul = 1) {
-    const w = new Hole(this.g.scene, { ...h.user, twin: true }, h.color), a = { t: 0, bag: [], it: null, w }; w.odd = true; w.x = h.x; w.z = h.z; w.owner = h; const R = Math.max(1.2, h.r * 0.72); h.twins.push(w); const an = Math.atan2(h.lx, h.lz) + 1.6 * sd;
+  // 分身大风车：魔镜照出黑洞 → 碎裂炸出一圈彩色分身 → 绕着本体高速转、边转边吃 → 逐个跳回嘴里合体
+  twin(h) {
+    const Q = T.TWIN; h.mirror = true; const IN = 1.5, OUT = IN + 0.7, END = OUT + Q.spin, a = { t: 0, ws: [], n: 0, v: 0, an: Math.random() * 6.283, k: 0 }, mul = this.combo(h, 'twin'), C = ['#ff4f7b', '#ffc91f', '#35cf7c', '#1fc4d6', '#a06bff'], M = ['star', 'love', 'cross', 'wide', 'dizzy']; h.twins = []; this.sfx('box', h); a.mirror = this.stage.mirror(h, a, IN);
     a.step = dt => {
-      a.t += dt; const t = a.t; w.tr = t < 0.3 ? 0.4 : R; w.born = 9; let tx, tz, v;
-      if (t < 0.9) { const u = clamp((t - 0.3) / 0.6, 0, 1); w.x = h.x + Math.sin(an) * (h.r + R + 1.5) * out(u); w.z = h.z + Math.cos(an) * (h.r + R + 1.5) * out(u); w.y = Math.sin(u * 3.14) * 2.4; }
-      else if (t < 13.8) {
-        w.y = 0; if ((!a.it || a.it.state !== IDLE) && a.bag.length < T.TWIN_BAG) { let bs = -1; a.it = null; for (const [it, d] of this.near(w, 42)) if (it.r * NEED <= h.r * 1.15 && !it.linked && !(it.safe > this.t) && hyp(it.x - h.x, it.z - h.z) > h.r + 1) { const s = it.pts / (d + 3); if (s > bs) { bs = s; a.it = it; } } }
-        if (a.it) { tx = a.it.x; tz = a.it.z; v = 23; if (hyp(tx - w.x, tz - w.z) < Math.max(0.5, w.r - a.it.r * 0.35)) { const it = a.it; this.city.eat(it, w); w.chomp = 1; w.fat = Math.min(1.6, 0.2 * (a.bag.length + 1)); a.bag.push(it); a.it = null; this.sfx('pop', h, a.bag.length); } } else { tx = w.x + Math.sin(an) * 9; tz = w.z + Math.cos(an) * 9; v = 6; }
-      } else { const left = 14.95 - t; if (!a.back) { a.back = true; this.stage.route([[w.x, w.z], [h.x, h.z]], h.color, 1); } w.y = 0; tx = h.x; tz = h.z; const d = hyp(tx - w.x, tz - w.z); v = d / Math.max(0.05, left); w.mood = h.mood || 'wide'; }
-      if (tx != null) { const x = tx - w.x, z = tz - w.z, l = hyp(x, z) || 1, m = Math.min(l, v * dt); w.vx = x / l * v; w.vz = z / l * v; w.x += x / l * m; w.z += z / l * m; }
-      if (t >= 15 || (t > 13.8 && hyp(h.x - w.x, h.z - w.z) < h.r * 0.5)) { a.home = true; for (const it of a.bag) { const pts = this.g.gain(h, it.pts * mul, true); this.emit('eat', { hole: h, item: it, pts }); } h.chomp = 1; this.stage.wave(h, h.r, h.r * 1.7, 0.4, h.color); this.sfx('thud', h); h.eaten += a.bag.length; return true; }
+      a.t += dt; const t = a.t;
+      if (t < IN) { if (t > 0.35) h.look = { x: h.x - Math.sin(this.yaw()) * 9, z: h.z - Math.cos(this.yaw()) * 9 }; return; }
+      if (!a.ws.length) { // 镜子炸开，分身蹦出来
+        h.look = null; h.mirror = false; h.mood = h.mood || 'wide'; h.chomp = 1; const [mx, my, mz] = a.at; this.sfx('split', h); this.sfx('shatter', h); this.stage.wave(h, h.r, h.r * 4, 0.6, '#9fe8ff'); C.forEach(c => this.fx.burst(mx, my, mz, c, 12, 1.4 + h.r * 0.15));
+        for (let i = 0; i < Q.n; i++) { const w = new Hole(this.g.scene, { ...h.user, twin: true }, C[i % C.length]); w.x = mx; w.z = mz; w.y = my; w.r = w.tr = h.r * 0.12; w.born = 9; w.owner = h; w.md = M[i % M.length]; w.i = i; this.takeoff(w); h.twins.push(w); a.ws.push(w); }
+      }
+      if (t > IN + 1 && h.mood === 'wide' && !h.sk.on.main) h.mood = '';
+      const spin = clamp((t - OUT) / Q.spin, 0, 1), om = 3 + 3.2 * spin; if (t < END) a.an += om * dt; const R0 = h.r * 1.62 + 1.2, wide = (0.5 - 0.5 * Math.cos((t - OUT) * 2.1)) * clamp((t - OUT) * 2, 0, 1), R = R0 + (h.r * 0.7 + 2.8) * wide; a.R = R; a.wr = Math.max(1, h.r * 0.52); a.show = clamp((t - OUT) * 2.5, 0, 1) * clamp(1 - (t - END) / 1.1, 0, 1);
+      if (t >= OUT && !a.ring) a.ring = this.stage.pinwheel(h, a, C); if (t > OUT && t < END && (a.wv = (a.wv ?? 0.4) - dt) <= 0) { a.wv = 1; a.c = (a.c || 0) + 1; this.stage.wave(h, h.r * 1.1, R + a.wr * 1.6, 0.45, C[a.c % 5]); this.sfx('whirl', h, a.c); }
+      for (const w of a.ws) {
+        if (w.gone) continue; const an = a.an + w.i / Q.n * 6.283, tx = h.x + Math.cos(an) * R, tz = h.z + Math.sin(an) * R, x0 = w.x, z0 = w.z; w.tr = a.wr;
+        if (t < OUT) { const u = (t - IN) / 0.7, e = out(u); w.x = a.at[0] + (tx - a.at[0]) * e; w.z = a.at[2] + (tz - a.at[2]) * e; w.y = a.at[1] * (1 - u) + Math.sin(u * 3.14) * (3 + h.r); w.mood = 'wide'; continue; }
+        const back = t - END - w.i * 0.24;
+        if (back < 0) {
+          if (!w.dn) { w.dn = true; this.land(w); this.fx.dust(w.x, w.z, w.r, [1, 0.95, 0.85]); } w.x = tx; w.z = tz; w.vx = (w.x - x0) / dt; w.vz = (w.z - z0) / dt; w.y = 0; w.mood = w.chomp > 0.5 ? 'wide' : w.md; const lean = 0.13 * om / 6, sx = Math.abs(Math.sin(an)); w.sqT.x = 1 + lean * (2 * sx - 1) * 1.5; w.sqT.z = 1 - lean * (2 * sx - 1) * 1.5;
+          // 分身吃到的立刻算给本体；比分身大的先缩小再掉进去
+          for (const it of this.city.items) { if (a.v >= Q.max) break; if (it.linked || !it.pts || !this.edible(h, it)) continue; const d = hyp(it.x - w.x, it.z - w.z); if (d > w.r * 1.35 + Math.min(it.r, h.r) * 0.6) continue; it.big = Math.min(1, w.r * 0.95 / it.r); this.city.eat(it, w); a.n++; if (it.pts > 5) a.v++; h.eaten++; w.chomp = 1; this.sfx('pop', h, a.n % 8); const pts = this.g.gain(h, it.pts * mul, true); this.emit('eat', { hole: h, item: it, pts }); this.fx.burst(w.x, 0.8, w.z, w.color, 6, 0.8); }
+          continue;
+        }
+        // 合体：排着队翻跟头跳进本体嘴里
+        if (!w.up0) { w.up0 = [w.x - h.x, w.z - h.z]; this.takeoff(w); w.mood = 'love'; this.sfx('hop', h, w.i); } const u = Math.min(1, back / 0.5); w.x = h.x + w.up0[0] * (1 - u); w.z = h.z + w.up0[1] * (1 - u); w.y = Math.sin(u * 3.14) * (4 + h.r * 1.5); w.tr = a.wr * (1 - u * 0.45);
+        if (u >= 1) { w.gone = true; w.dispose(); h.twins = h.twins.filter(o => o !== w); a.k++; h.chomp = 1; h.sq.x = 1.16; h.sq.z = 1.16; h.flash = 0.35; this.stage.wave(h, h.r, h.r * 2, 0.35, w.color); this.fx.burst(h.x, 1.5, h.z, w.color, 18, 1.2 + h.r * 0.12); this.sfx('boing', h, a.k); }
+      }
+      if (a.k >= Q.n) { this.buff(h, 'twin'); this.emit('twinBack', { hole: h, n: a.n }); return true; }
     };
-    a.cancel = () => { if (!a.home) for (const it of a.bag) this.city.regrow(it); a.bag = []; w.dispose(); }; return a;
+    a.cancel = () => { this.stage.kill(a.mirror); this.stage.kill(a.ring); for (const w of a.ws) if (!w.gone) w.dispose(); h.twins = null; h.look = null; h.mirror = false; }; return a;
   }
   // 恋爱脑：物件长出爱心眼，排成一队蹦着追黑洞，轮流跳进洞里
   boom(h) {
