@@ -85,7 +85,7 @@ export class Skills {
   // 人数够且过了保底时间：国王提前退位，分数不扣，参与者各分到披萨
   dethrone(h, b) {
     b.t = 0; h.mood = 'wide'; h.sqT = { x: 1.25, z: 0.8 }; h.ring = 1.2; this.sfx('splash', h); this.sfx('box', h); this.stage.wave(h, h.r, h.r * 3, 0.7, '#ffd93b'); this.fx.burst(h.x, 2, h.z, '#ffd93b', 50, 2.4); let t = 0; (this.S(h).jobs ||= []).push({ it: null, step: dt => { t += dt; if (t > 0.5) { h.sqT = { x: 1, z: 1 }; h.mood = ''; return true; } } });
-    const win = []; for (const id of b.foes.keys()) { const o = this.g.find(id); if (o) { win.push(o); for (let i = 0; i < 3; i++) this.food(o, ['pslice'], Math.round(12 + o.score * 0.03)); } } this.emit('dethrone', { hole: h, n: b.foes.size, win: win.length });
+    const win = []; for (const id of b.foes.keys()) { const o = this.g.find(id); if (o) { win.push(o); o.guard = this.t + 4; for (let i = 0; i < 3; i++) this.food(o, ['pslice'], Math.round(12 + o.score * 0.03)); } } this.emit('dethrone', { hole: h, n: b.foes.size, win: win.length });
   }
   fireworks(h) { const o = new THREE.Group(); let k = 0; this.stage.anim(o, 3.4, u => { if (u * 3.4 > k * 0.3) { k++; const a = Math.random() * 6.283, d = h.r * (1 + Math.random()), c = ['#ff4f7b', '#ffd93b', '#35e08c', '#3fb8ff', '#b57bff'][k % 5]; this.fx.burst(h.x + Math.cos(a) * d, 7 + Math.random() * 7, h.z + Math.sin(a) * d, c, 26, 1.5 + h.r * 0.12); this.sfx('pop', h, k % 6); } }); }
 

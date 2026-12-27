@@ -60,7 +60,7 @@ export class Game {
         else if (d < h.r + it.r * 0.5) { if (it.h > 3) it.wob = 1; if (this.skills.contact(h, it)) break; }
       }
     }
-    for (const a of this.holes) for (const b of this.holes) if (a !== b && !a.dead && !b.dead && !b.busy && !a.stuck && a.tr > b.tr * 1.12 && b.born > 3 && Math.hypot(a.x - b.x, a.z - b.z) < a.r * 0.95) { b.dead = true; b.eater = a; a.kills++; this.gain(a, b.score * 0.5 + 15); this.fx.burst(b.x, 1, b.z, b.color, 34, 1 + b.r * 0.3); this.emit('kill', { hole: a, victim: b }); }
+    for (const a of this.holes) for (const b of this.holes) if (a !== b && !a.dead && !b.dead && !b.busy && !a.stuck && !(b.guard > this.skills.t) && !this.skills.king(a)?.foes.has(b.user.id) && a.tr > b.tr * 1.12 && b.born > 3 && Math.hypot(a.x - b.x, a.z - b.z) < a.r * 0.95) { b.dead = true; b.eater = a; a.kills++; this.gain(a, b.score * 0.5 + 15); this.fx.burst(b.x, 1, b.z, b.color, 34, 1 + b.r * 0.3); this.emit('kill', { hole: a, victim: b }); }
     if (this.holes.some(h => h.gone)) this.holes = this.holes.filter(h => !h.gone);
     let top = null; for (const h of this.holes) if (!h.dead && (!top || h.score > top.score)) top = h; if (top && top.score > 10 && top !== this.leader && (!this.leader || this.leader.dead || top.score > this.leader.score * 1.04)) { this.leader = top; this.emit('leader', { hole: top }); }
     for (const h of this.holes) h.update(dt, yaw, h === this.leader, this.t);
