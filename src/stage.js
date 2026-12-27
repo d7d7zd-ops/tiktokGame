@@ -9,6 +9,7 @@ const G = { helix: new THREE.TubeGeometry(new Helix(), 160, 0.17, 7), rod: new T
   G.bolt = [0, 1, 2, 3].map(k => { const p = []; for (let i = 0; i <= 9; i++) { const a = i * 0.13, r = 1.13 + ((i * 7 + k * 3) % 5 - 2) * 0.05; p.push(new THREE.Vector3(Math.cos(a) * r, 0.16 + ((i * 5 + k * 11) % 7 - 3) * 0.05, Math.sin(a) * r)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p, false, 'catmullrom', 0), 18, 0.022, 5); });
   const hs = new THREE.Shape(); hs.moveTo(0, -0.95); hs.bezierCurveTo(-1.7, 0.1, -0.95, 1.15, 0, 0.45); hs.bezierCurveTo(0.95, 1.15, 1.7, 0.1, 0, -0.95); G.heart = new THREE.ExtrudeGeometry(hs, { depth: 0.35, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.12, bevelSegments: 2, curveSegments: 10 });
   const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? 0.45 : 1; st[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } G.star = new THREE.ExtrudeGeometry(st, { depth: 0.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.1, bevelSegments: 2 });
+  const ck = new THREE.Shape(); for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283, q = i % 2 ? 0.55 : 0.8 + (i * 7 % 5) * 0.07; ck[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } G.crack = new THREE.ShapeGeometry(ck).rotateX(-Math.PI / 2);
   G.thin = new THREE.TorusGeometry(1, 0.022, 8, 64); G.beam = new THREE.CylinderGeometry(0.34, 0.04, 3.4, 16, 1, true).translate(0, 1.7, 0); G.pillar = new THREE.CylinderGeometry(1.15, 1, 3.6, 40, 1, true).translate(0, 1.8, 0);
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -31,6 +32,13 @@ export class Stage {
     return this.anim(g, life, u => { const t = u * life * 7.7; all.forEach((o, i) => { o.scale.setScalar(1 + 0.28 * Math.max(0, Math.sin(i * 0.7 - t))); }); });
   }
   trail(h, color) { const o = this.mesh(G.spot, basic(color, 0.6)); const m = o.material; m.depthWrite = false; m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.NotEqualStencilFunc; o.position.set(h.x, 0.3, h.z); o.renderOrder = 2; const r = h.r * 0.95; this.anim(o, 1.1, u => { o.scale.setScalar(r * (1 - u * 0.75)); m.opacity = 0.6 * (1 - u); }); }
+  // 落地大坑：放射裂纹，数秒后淡出
+  crater(x, z, r) { const g = new THREE.Group(), all = []; for (const [geo, c, k, y] of [[G.crack, '#4a3f70', 1.5, 0.28], [G.spot, '#8d6f86', 1.02, 0.3], [G.spot, '#5b4a72', 0.84, 0.32]]) { const m = basic(c, 0.95); m.depthWrite = false; m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.NotEqualStencilFunc; const o = this.mesh(geo, m); o.scale.setScalar(r * k); o.position.y = y; o.renderOrder = 2; g.add(o); all.push(m); } g.position.set(x, 0, z); this.anim(g, 8, u => { for (const m of all) m.opacity = 0.95 * Math.min(1, (1 - u) * 3); }); }
+  // 落点阴影
+  target(x, z, r, life) { const o = this.mesh(G.spot, basic('#2f2560', 0.5)); o.material.depthWrite = false; o.position.set(x, 0.33, z); o.renderOrder = 2; return this.anim(o, life, u => { o.scale.setScalar(r * (0.3 + 0.8 * u)); o.material.opacity = 0.2 + 0.4 * u; }); }
+  // 物件的爱心眼：贴在朝镜头的一面
+  loveEyes(it, yaw) { const g = new THREE.Group(), w = toy('#ffffff', 0.25), p = toy('#ff2f74', 0.5); const hs = []; for (const s of [-1, 1]) { const b = this.mesh(G.ball, w); b.scale.set(0.5, 0.56, 0.4); b.position.x = s * 0.52; const q = this.mesh(G.heart, p); q.scale.setScalar(0.27); q.position.set(s * 0.52, 0, 0.36); hs.push(q); g.add(b, q); }
+    const k = Math.min(3, 0.35 + it.r * 0.42), y0 = Math.max(0.5, Math.min(it.h * 0.62, it.h - k * 0.3)); let t = Math.random() * 9; return this.anim(g, 99, (u, dt) => { t += dt; const a = yaw(); const off = it.r * 0.95 * it.sx; g.position.set(it.x + Math.sin(a) * off, it.y + (it.lift || 0) - (it.drop || 0) + y0 * it.sy, it.z + Math.cos(a) * off); g.rotation.set(-0.35, a, 0, 'YXZ'); g.scale.setScalar(k * (it.sx || 1)); for (const q of hs) q.scale.setScalar(0.27 * (1 + 0.18 * Math.sin(t * 9))); }); }
   // 增益光环：挂在洞上，随体型缩放
   aura(h, key) {
     const g = new THREE.Group(), hot = (c, k = 1.5, op = 1) => { const m = basic(c, op); m.color.multiplyScalar(k); if (op < 1) m.blending = THREE.AdditiveBlending; return m; }, parts = []; let clock = 0;

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { HOLE_STENCIL, U } from './toon.js';
 import { BIG, MAX } from './gifts.js';
+import { STAGE_GEO } from './stage.js';
 
 export const COLORS = ['#ff4f7b', '#ff8a2b', '#ffc91f', '#35cf7c', '#1fc4d6', '#3d8bff', '#8d5bff', '#ff62d0', '#ff5b45', '#a6dc2e'];
 const G = {
@@ -18,6 +19,7 @@ Object.assign(maskMat, { stencilWrite: true, stencilRef: HOLE_STENCIL, stencilFu
 const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.25, emissive: '#8a90b8', emissiveIntensity: 0.35 });
 const black = new THREE.MeshStandardMaterial({ color: '#1b1238', roughness: 0.2 });
 const shine = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+const pink = new THREE.MeshStandardMaterial({ color: '#ff3f7f', roughness: 0.25, emissive: '#ff3f7f', emissiveIntensity: 0.45 });
 const gold = new THREE.MeshStandardMaterial({ color: '#ffc21a', roughness: 0.28, metalness: 0.35, emissive: '#c96a00', emissiveIntensity: 0.35 });
 const ruby = new THREE.MeshStandardMaterial({ color: '#ff3d6e', roughness: 0.2, emissive: '#ff3d6e', emissiveIntensity: 0.4 });
 
@@ -51,7 +53,7 @@ let uid = 0;
 export class Hole {
   constructor(scene, user, color) {
     this.id = ++uid; this.user = user; this.color = color; this.scene = scene;
-    this.x = this.z = 0; this.vx = this.vz = 0; this.score = 0; this.r = 0.01; this.tr = 1.5; this.dead = false; this.think = 0; this.chomp = 0; this.blink = 2 + Math.random() * 3; this.born = 0; this.goal = null; this.sink = 0; this.lx = 0; this.lz = 1; this.kills = 0; this.y = 0; this.flash = 0; this.mood = ''; this.look = null; this.up = [0, 0]; this.sq = { x: 1, z: 1 }; this.sqT = { x: 1, z: 1 }; this.fat = 0; this.ring = 0; this.hat = 0; this.assists = 0; this.boost = 1; this.speed = 1; this.eaten = 0; this.dye = '';
+    this.x = this.z = 0; this.vx = this.vz = 0; this.score = 0; this.r = 0.01; this.tr = 1.5; this.dead = false; this.think = 0; this.chomp = 0; this.blink = 2 + Math.random() * 3; this.born = 0; this.goal = null; this.sink = 0; this.lx = 0; this.lz = 1; this.kills = 0; this.y = 0; this.flash = 0; this.mood = ''; this.look = null; this.up = [0, 0]; this.sq = { x: 1, z: 1 }; this.sqT = { x: 1, z: 1 }; this.fat = 0; this.ring = 0; this.hat = 0; this.assists = 0; this.air = false; this.boost = 1; this.speed = 1; this.eaten = 0; this.dye = '';
     const g = this.group = new THREE.Group(), c = new THREE.Color(color), uni = { uC: { value: c }, uTime: U.uTime };
     const M = (geo, mat, p = g) => { const m = new THREE.Mesh(geo, mat); p.add(m); return m; };
     this.mask = M(G.disc, maskMat); this.mask.renderOrder = -10; this.mask.position.y = 0.12;
@@ -67,7 +69,7 @@ export class Hole {
       const t = M(G.tooth, white, this.face); t.scale.set(0.21, 0.24, 0.16); t.position.set(s * 0.115, -0.13, -0.92); t.rotation.x = 0.12;
     }
     const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? 0.45 : 1; st[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } G.star ||= new THREE.ExtrudeGeometry(st, { depth: 0.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.1, bevelSegments: 2 });
-    for (const o of this.eyes) { o.star = M(G.star, gold, o.e); o.star.scale.setScalar(0.17); o.star.position.z = 0.22; o.star.visible = false; }
+    for (const o of this.eyes) { o.star = M(G.star, gold, o.e); o.star.scale.setScalar(0.17); o.star.position.z = 0.22; o.star.visible = false; o.heart = M(STAGE_GEO.heart, pink, o.e); o.heart.scale.setScalar(0.17); o.heart.position.z = 0.2; o.heart.visible = false; }
     // 失败时的游泳圈条纹
     this.stripes = new THREE.Group(); g.add(this.stripes); this.stripes.visible = false; G.arc ||= new THREE.TorusGeometry(1.045, 0.125, 12, 12, Math.PI / 6).rotateX(Math.PI / 2); for (let i = 0; i < 6; i++) M(G.arc, white, this.stripes).rotation.y = i * Math.PI / 3;
     this.crown = new THREE.Group(); this.face.add(this.crown); this.crown.position.set(0, 0.62, -1.1); this.crown.rotation.x = 0.12;
@@ -79,7 +81,7 @@ export class Hole {
   // 增益期间的嘴唇染色：volt 电光、love 粉、rainbow 彩虹
   dyeLip(t) {
     const m = this.lipMat, d = this.dye; if (!d) { if (this.dyed) { m.color.set(this.color); m.emissive.set(this.color); this.dyed = false; } return; } this.dyed = true;
-    if (d === 'rainbow') m.color.setHSL(t * 0.45 % 1, 0.95, 0.58); else if (d === 'volt') m.color.set(Math.sin(t * 23) > 0.2 ? '#fff27a' : '#ffc400'); else m.color.set('#ff5c9e').lerp(new THREE.Color('#ffb3d4'), 0.5 + 0.5 * Math.sin(t * 6)); m.emissive.copy(m.color); m.emissiveIntensity = Math.max(m.emissiveIntensity, 0.45);
+    if (d === 'rainbow') m.color.setHSL(t * 0.45 % 1, 0.95, 0.58); else if (d === 'volt') m.color.set(Math.sin(t * 23) > 0.2 ? '#fff27a' : '#ffc400'); else if (d === 'hot') m.color.set('#ff2a1f').lerp(new THREE.Color('#ff9a3c'), 0.5 + 0.5 * Math.sin(t * 28)); else m.color.set('#ff5c9e').lerp(new THREE.Color('#ffb3d4'), 0.5 + 0.5 * Math.sin(t * 6)); m.emissive.copy(m.color); m.emissiveIntensity = Math.max(m.emissiveIntensity, 0.45);
   }
   onTray() { this.mask.material = trayMask; this.mask.renderOrder = -9; return this; }
   static radius(score) { return 1.5 * Math.pow(1 + score / 14, 0.37); }
@@ -97,10 +99,10 @@ export class Hole {
     const c = Math.cos(yaw), s = Math.sin(yaw), fx = this.lx * c - this.lz * s, fz = this.lx * s + this.lz * c;
     this.blink -= dt; if (this.blink < -0.14) this.blink = 1.5 + Math.random() * 4; const bl = this.blink < 0 ? 1 : 0;
     const md = this.mood;
-    this.eyes.forEach(({ pu, lid, e, star }, i) => { pu.rotation.set(-0.55 + fz * 0.42, fx * 0.62, 0, 'YXZ'); lid.rotation.x = bl ? 0.75 : -0.62 + this.chomp * 0.35 + (this.hunting ? 0.2 : 0); lid.rotation.z = (i ? 1 : -1) * (this.hunting ? 0.3 : -0.06); const k = (1 + this.chomp * 0.12) * (md === 'wide' ? 1.22 : md === 'in' ? 0.72 : 1) * (this.odd ? (i ? 1.25 : 0.8) : 1); e.scale.set(k, k * (1 - bl * 0.1), k);
-      e.position.y += (0.25 + this.up[i] - e.position.y) * Math.min(1, dt * 16); star.visible = md === 'star'; pu.visible = md !== 'star'; if (md === 'star') star.rotation.z = t * 2;
-      if (md === 'cross') pu.rotation.set(-0.15, i ? -0.62 : 0.62, 0, 'YXZ'); else if (md === 'uneven') pu.rotation.set(-0.2, Math.sin(t * 5 + i * 2.4) * 0.7, 0, 'YXZ'); else if (md === 'back') pu.rotation.set(-0.95, 0, 0, 'YXZ');
-      if (md === 'shut') lid.rotation.x = 0.8; else if (['wide', 'cross', 'uneven', 'star'].includes(md)) lid.rotation.x = -0.95; });
+    this.eyes.forEach(({ pu, lid, e, star, heart }, i) => { pu.rotation.set(-0.55 + fz * 0.42, fx * 0.62, 0, 'YXZ'); lid.rotation.x = bl ? 0.75 : -0.62 + this.chomp * 0.35 + (this.hunting ? 0.2 : 0); lid.rotation.z = (i ? 1 : -1) * (this.hunting ? 0.3 : -0.06); const k = (1 + this.chomp * 0.12) * (md === 'wide' ? 1.22 : md === 'in' ? 0.72 : 1) * (this.odd ? (i ? 1.25 : 0.8) : 1); e.scale.set(k, k * (1 - bl * 0.1), k);
+      e.position.y += (0.25 + this.up[i] - e.position.y) * Math.min(1, dt * 16); star.visible = md === 'star'; heart.visible = md === 'love'; if (md === 'love') heart.scale.setScalar(0.17 * (1 + 0.16 * Math.sin(t * 9))); pu.visible = md !== 'star' && md !== 'love'; if (md === 'star') star.rotation.z = t * 2;
+      if (md === 'cross') pu.rotation.set(-0.15, i ? -0.62 : 0.62, 0, 'YXZ'); else if (md === 'uneven') pu.rotation.set(-0.2, Math.sin(t * 5 + i * 2.4) * 0.7, 0, 'YXZ'); else if (md === 'dizzy') pu.rotation.set(Math.sin(t * 13 + i * 3) * 0.6, Math.cos(t * 13 + i * 3) * 0.6, 0, 'YXZ'); else if (md === 'back') pu.rotation.set(-0.95, 0, 0, 'YXZ');
+      if (md === 'shut') lid.rotation.x = 0.8; else if (['wide', 'cross', 'uneven', 'star', 'love', 'dizzy'].includes(md)) lid.rotation.x = -0.95; });
     this.crownS += ((leader && !this.hat ? 1 : 0) - this.crownS) * Math.min(1, dt * 5); this.crown.visible = this.crownS > 0.02; this.crown.scale.setScalar(Math.max(0.01, this.crownS)); this.crown.rotation.y = Math.sin(t * 1.3) * 0.25; this.crown.position.y = 0.62 + Math.abs(Math.sin(t * 2.2)) * 0.05;
   }
   dispose() { this.scene.remove(this.group); this.wall.material.dispose(); this.floor.material.dispose(); this.lipMat.dispose(); }

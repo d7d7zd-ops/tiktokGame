@@ -215,7 +215,7 @@ export class City {
 
   /* 被黑洞吃掉 */
   eat(it, hole) { it.x += it.ox2 || 0; it.z += it.oz2 || 0; it.ox2 = it.oz2 = 0; it.state = FALL; it.t = 0; it.vy = 0; it.hole = hole; it.ox = it.x - hole.x; it.oz = it.z - hole.z; it.rad = hole.r; it.ang = Math.atan2(it.oz, it.ox); it.spin = (Math.random() - 0.5) * 3; it.drop = (it.drop || 0) - (it.lift || 0); it.lift = 0; if (it.linked) for (const l of it.linked) { l.state = GONE; } }
-  regrow(it) { it.ox2 = it.oz2 = it.lift = 0; it.state = POP; it.t = 0; it.x = it.hx; it.z = it.hz; it.rot = it.hrot; it.tiltX = it.tiltZ = 0; it.drop = 0; it.dirty = true; if (this.cars.includes(it)) { if (it.turn) [it.dx, it.dz] = it.turn; this.seg(it); it.u = Math.random() * it.len; it.v = 0; } if (it.linked) for (const l of it.linked) { l.state = POP; l.t = 0; l.dirty = true; } }
+  regrow(it) { it.big = 1; it.ox2 = it.oz2 = it.lift = 0; it.state = POP; it.t = 0; it.x = it.hx; it.z = it.hz; it.rot = it.hrot; it.tiltX = it.tiltZ = 0; it.drop = 0; it.dirty = true; if (this.cars.includes(it)) { if (it.turn) [it.dx, it.dz] = it.turn; this.seg(it); it.u = Math.random() * it.len; it.v = 0; } if (it.linked) for (const l of it.linked) { l.state = POP; l.t = 0; l.dirty = true; } }
   reset() { for (const it of this.items) if (it.state !== IDLE && !it.parent) this.regrow(it); }
 
   update(dt, holes) {
@@ -240,7 +240,7 @@ export class City {
   fall(it, dt) {
     it.t += dt; const h = it.hole, big = Math.min(1, it.h / 14);
     it.vy += dt * (34 - big * 14) * (it.t < 0.12 + big * 0.25 ? 0.25 : 1); it.drop += it.vy * dt; const k = Math.exp(-it.t * 2.6); const lim = Math.max(0, it.rad - it.r * 0.8); const d = Math.min(Math.hypot(it.ox, it.oz), lim + 3 * k) * k;
-    it.x = h.x + Math.cos(it.ang) * d; it.z = h.z + Math.sin(it.ang) * d; const tl = Math.min(1.25 - big * 0.65, it.t * (1.9 - big)); it.tiltX = -Math.sin(it.ang) * tl; it.tiltZ = Math.cos(it.ang) * tl; it.rot += it.spin * dt; it.sx = it.sy = 1 - Math.min(0.45, it.t * 0.35); it.dirty = true;
+    it.x = h.x + Math.cos(it.ang) * d; it.z = h.z + Math.sin(it.ang) * d; const tl = Math.min(1.25 - big * 0.65, it.t * (1.9 - big)); it.tiltX = -Math.sin(it.ang) * tl; it.tiltZ = Math.cos(it.ang) * tl; it.rot += it.spin * dt; it.sx = it.sy = (1 - Math.min(0.45, it.t * 0.35)) * (it.big || 1); it.dirty = true;
     if (it.drop > it.h + it.rad * 1.9 + 2 || it.t > 3) { it.state = GONE; it.t = 24 + Math.random() * 12; }
   }
   compose(it) {

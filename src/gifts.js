@@ -2,10 +2,10 @@
 // match：平台礼物名（不分大小写，需与直播间实际名称核对后上线）；dur：完整演出所需秒数，局末不足则留到下一局
 export const GIFTS = {
   tongue:  { zh: '弹簧舌', en: 'Spring tongue', gift: '仙女棒', gen: 'Fairy wand', cost: 1, dur: 1.4, lane: 'tongue', hold: 5, match: ['仙女棒', 'fairy wand'] },
-  dash:    { zh: '打嗝推进器', en: 'Burp booster', gift: '能力药丸', gen: 'Power pill', cost: 10, dur: 6.5, lane: 'main', hold: 8, buff: '火箭', buffEn: 'Rocket', match: ['能力药丸', 'power pill'] },
+  dash:    { zh: '打嗝火箭', en: 'Burp rocket', gift: '能力药丸', gen: 'Power pill', cost: 10, dur: 7.4, lane: 'main', hold: 9, buff: '火箭', buffEn: 'Rocket', match: ['能力药丸', 'power pill'] },
   twin:    { zh: '双胞胎黑洞', en: 'Twin hole', gift: '魔法镜', gen: 'Magic mirror', cost: 19, dur: 15.5, lane: 'twin', hold: 12, match: ['魔法镜', 'magic mirror'] },
   gulp:    { zh: '蛇吞象', en: 'Big gulp', gift: '能量电池', gen: 'Energy cell', cost: 99, dur: 31, lane: 'gulp', hold: 16, buff: '过载', buffEn: 'Overload', match: ['能量电池', 'energy cell'] },
-  boom:    { zh: '引力回旋镖', en: 'Gravity boomerang', gift: '爱的爆炸', gen: 'Love blast', cost: 199, dur: 22, lane: 'main', hold: 16, buff: '爱心风暴', buffEn: 'Love storm', match: ['爱的爆炸', 'love blast'] },
+  boom:    { zh: '恋爱脑', en: 'Love struck', gift: '爱的爆炸', gen: 'Love blast', cost: 199, dur: 22, lane: 'main', hold: 16, buff: '万物追我', buffEn: 'Everyone loves me', match: ['爱的爆炸', 'love blast'] },
   tour:    { zh: '移动美食街', en: 'Food street', gift: '派对话筒', gen: 'Party mic', cost: 299, dur: 21, lane: 'main', hold: 21, buff: '美食派对', buffEn: 'Food party', match: ['派对话筒', 'party mic'] },
   pizza:   { zh: '把城市当披萨', en: 'City pizza', gift: '神秘空投', gen: 'Mystery drop', cost: 520, dur: 44, lane: 'pizza', hold: 12.5, buff: '城市之王', buffEn: 'City king', match: ['神秘空投', 'mystery drop'] },
 };
@@ -20,6 +20,8 @@ export const TUNE = {
   FREE_MIN_PTS: 12,   // 小于此分值的物件不值得“卡住”
   FREE_MAX: 3,        // 同时进行的自然触发挑战上限
   SOLO: 30,           // 近多少秒只有一人活跃时，免费挑战只需一次助力
+  LOVE: { line: 12, recruit: 0.36, jump: 0.44, range: 3, time: 19 }, // 恋爱脑：队伍上限、招募间隔、跳洞间隔、魅惑半径倍数、持续秒数
+  SLAM: { range: 2.1, max: 12 },  // 打嗝火箭落地：波及半径倍数、最多吃几件
   CANDY: [7, 0.006],  // 每根仙女棒最后附赠的甜筒：[基础分, 当前分数百分比]
   CATCH: 0.5,         // 追赶加成上限：分数越落后于榜首，得分越高，最多 +50%
   // 推翻国王：所需人数 = 近 30 秒活跃人数 × share，限制在 min～max；国王至少保住 keep 秒
@@ -29,9 +31,9 @@ export const TUNE = {
 // 持续增益。T 秒数；boost 体型倍率（影响可吞大小，不改榜上口径）；mag 自动吸物 [间隔秒, 吸取半径倍数]
 // rain 天降美食 [间隔秒, 基础分, 当前分数百分比]；armor 期间不会被吞；speed 移速倍率
 export const BUFFS = {
-  dash:  { T: 6.5, boost: 1.12 },
+  dash:  { T: 7.2, boost: 1.12 },
   gulp:  { T: 17, boost: 1.3, mag: [0.6, 1.5], armor: true, speed: 1.25 },
-  boom:  { T: 21, boost: 1.3, mag: [0.5, 2], armor: true, speed: 1.2 },
+  boom:  { T: 21, boost: 1.3, armor: true, speed: 1.2 },
   tour:  { T: 15.5, boost: 1.65, mag: [0.24, 2.3], rain: [0.6, 36, 0.024], armor: true },
   pizza: { T: 32, boost: 1.7, mag: [0.36, 2], rain: [0.9, 24, 0.014], armor: true, speed: 1.35 },
   bite:  { T: 20, boost: 1.25, rain: [2.5, 12, 0.03] },

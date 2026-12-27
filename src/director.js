@@ -15,8 +15,8 @@ export class Director {
   goalPose(dt, snap) {
     const s = this.shot, l = this.live; if (s.type === 'wide') return { x: 0, z: 6, y: 0, dist: 330, pitch: 0.6, yaw: 0.6 + this.t * 0.035 };
     if (s.type === 'spot') return { x: s.x, z: s.z, y: s.y, dist: s.dist, pitch: 0.82, yaw: 0.6 + Math.sin(this.t * 0.07) * 0.22 };
-    const h = s.hole, a = snap ? 1 : 1 - Math.exp(-dt * 3); l.x += (h.x + h.vx * 0.45 - l.x) * a; l.z += (h.z + h.vz * 0.45 - l.z) * a; l.dist += ((s.close ? 0.84 : 1) * this.distFor(h) - l.dist) * (snap ? 1 : 1 - Math.exp(-dt * 1.4));
-    return { x: l.x, z: l.z, y: 1, dist: l.dist, pitch: 0.84, yaw: 0.6 + Math.sin(this.t * 0.07) * 0.22 };
+    const h = s.hole, a = snap ? 1 : 1 - Math.exp(-dt * 3); l.x += (h.x + h.vx * 0.45 - l.x) * a; l.z += (h.z + h.vz * 0.45 - l.z) * a; l.dist += ((s.close ? 0.84 : h.mood === 'love' ? 1.22 : 1) * this.distFor(h) - l.dist) * (snap ? 1 : 1 - Math.exp(-dt * 1.4));
+    return { x: l.x, z: l.z, y: 1 + h.y * 0.5, dist: l.dist, pitch: 0.84, yaw: 0.6 + Math.sin(this.t * 0.07) * 0.22 };
   }
   update(dt, game) {
     this.t += dt; const live = game.alive(), age = this.t - (this.shot.start || 0), lost = this.shot.hole && (this.shot.hole.dead || this.shot.hole.gone);

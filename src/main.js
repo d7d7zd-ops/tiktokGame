@@ -33,6 +33,7 @@ const sfx = new Sfx(near); if (Q.get('mute') === '1') sfx.on = false;
 const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'gift' && d.key !== 'pizza') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, GIFTS[d.key].hold + (d.key === 'tongue' ? Math.min(12, d.n * 0.75) : 0), 4 + GIFTS[d.key].cost / 1000);
   if (type === 'king') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 16, 6);
+  if (type === 'slam' && d.hole === dir.focus) dir.shake = 1;
   if (type === 'dethrone' && d.hole === dir.focus) dir.shake = 1;
   if (type === 'pizza') dir.want({ type: 'spot', x: d.show.x, z: d.show.z, y: 0, dist: 74, show: d.show }, 11, 5);
   if (type === 'challenge') dir.want({ type: 'follow', hole: d.ch.h, tag: 'player' }, d.ch.left + 3, d.ch.kind === 'gift' || d.ch.h.user.demo === false ? 4 : 2);
