@@ -1,0 +1,25 @@
+// 指令来源。游戏只认一种事件：{type:'chat', user:{id,name,avatar}, text}
+// 1) 正式直播：?ws=ws://127.0.0.1:8765 ，由开播端的弹幕中转程序推送上述 JSON
+// 2) 演示：模拟观众（?bots=0 关闭）
+const NAMES = ['Mia_07', '奶茶不加糖', 'jake.w', '小熊软糖', 'Luna🌙', '阿泽今天早睡', 'Sofia', 'tommy_eats', '草莓暴击', 'Kai', '周末不上班', 'nana.xo', 'BigBen', '一颗柠檬', 'Leo_the_2nd', '猫猫头', 'Ruby', '打工人小陈', 'oscar99', '芝士就是力量', 'Hana', '西瓜味的夏天', 'zoe.zip', '迷路的鲸鱼', 'Marco', '不吃香菜', 'ivy_lee', '晚风', 'Theo', '蛋黄酥'];
+const SKIN = ['#ffd9b3', '#f6c096', '#d99a6c', '#a86b45'], HAIR = ['#4a2f3a', '#8a4b2d', '#f0b03c', '#2b2f55', '#e0607a'], BG = ['#ffb3c8', '#a5dcff', '#c9f0a8', '#ffe08a', '#cdbbff', '#ffc49a'];
+// 占位头像；真实观众用平台头像 URL
+export function avatar(seed) {
+  let h = 0; for (const c of seed) h = h * 31 + c.codePointAt(0) >>> 0; const s = SKIN[h % 4], r = HAIR[(h >>> 3) % 5], b = BG[(h >>> 6) % 6], v = (h >>> 9) % 3;
+  const hair = ['<path d="M13 31Q11 11 32 11T51 31Q44 20 32 21T13 31" />', '<path d="M12 44Q8 10 32 10T52 44L47 44Q50 24 32 20 14 24 17 44Z"/>', '<circle cx="19" cy="17" r="8"/><circle cx="45" cy="17" r="8"/><path d="M14 30Q14 12 32 12T50 30Q42 21 32 21T14 30"/>'][v];
+  return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="${b}"/><path d="M12 64Q14 49 32 49T52 64" fill="${HAIR[(h >>> 5) % 5]}"/><circle cx="32" cy="34" r="17" fill="${s}"/><g fill="${r}">${hair}</g><circle cx="26" cy="35" r="2.6" fill="#33244a"/><circle cx="38" cy="35" r="2.6" fill="#33244a"/><path d="M27 42Q32 47 37 42" stroke="#33244a" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="21" cy="40" r="3" fill="#ff8f9e" opacity=".55"/><circle cx="43" cy="40" r="3" fill="#ff8f9e" opacity=".55"/></svg>`);
+}
+export const makeUser = name => ({ id: name, name, avatar: avatar(name) });
+
+export class Bots {
+  constructor(game, size) { this.g = game; this.size = size; this.t = 0; this.names = NAMES.slice().sort(() => Math.random() - 0.5); }
+  update(dt) { // 人少补得快，满员后偶尔来一个
+    if (this.g.phase !== 'play') return; this.t -= dt; if (this.t > 0) return; const n = this.g.alive().length; this.t = n < this.size * 0.6 ? 0.35 : 2.5 + Math.random() * 3; if (n >= this.size) return;
+    const u = this.names.find(x => !this.g.holes.some(h => h.user.id === x)); if (!u) return; this.names.push(this.names.splice(this.names.indexOf(u), 1)[0]); this.g.handle({ type: 'chat', user: makeUser(u), text: '加入' });
+  }
+}
+export function connect(url, onEvent) {
+  let wait = 1000; const open = () => { let ws; try { ws = new WebSocket(url); } catch (e) { console.error('ws 地址无效', url, e); return; }
+    ws.onopen = () => { wait = 1000; }; ws.onmessage = m => { let e; try { e = JSON.parse(m.data); } catch { return; } const id = e?.user?.id ?? e?.user?.name; if (e?.type !== 'chat' || id == null) return; const name = String(e.user.name ?? id).slice(0, 24); onEvent({ type: 'chat', text: String(e.text ?? ''), user: { id: String(id), name, avatar: /^https:/.test(e.user.avatar) ? e.user.avatar : avatar(name) } }); };
+    ws.onclose = () => { setTimeout(open, wait); wait = Math.min(15000, wait * 2); }; }; open();
+}

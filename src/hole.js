@@ -1,0 +1,90 @@
+// 黑洞角色：充气嘴唇 + 眼睛 + 有纵深的星旋喉咙
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { HOLE_STENCIL, U } from './toon.js';
+
+export const COLORS = ['#ff4f7b', '#ff8a2b', '#ffc91f', '#35cf7c', '#1fc4d6', '#3d8bff', '#8d5bff', '#ff62d0', '#ff5b45', '#a6dc2e'];
+const G = {
+  disc: new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2),
+  wall: new THREE.CylinderGeometry(1.03, 0.8, 1, 48, 1, true).translate(0, -0.5, 0),
+  lip: new THREE.TorusGeometry(1.045, 0.105, 14, 56).rotateX(Math.PI / 2),
+  ball: new THREE.SphereGeometry(1, 24, 18),
+  lid: new THREE.SphereGeometry(1.07, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+  tooth: new RoundedBoxGeometry(1, 1, 0.5, 3, 0.24),
+};
+const maskMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+Object.assign(maskMat, { stencilWrite: true, stencilRef: HOLE_STENCIL, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.25, emissive: '#8a90b8', emissiveIntensity: 0.35 });
+const black = new THREE.MeshStandardMaterial({ color: '#1b1238', roughness: 0.2 });
+const shine = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+const gold = new THREE.MeshStandardMaterial({ color: '#ffc21a', roughness: 0.28, metalness: 0.35, emissive: '#c96a00', emissiveIntensity: 0.35 });
+const ruby = new THREE.MeshStandardMaterial({ color: '#ff3d6e', roughness: 0.2, emissive: '#ff3d6e', emissiveIntensity: 0.4 });
+
+const throatVS = 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }';
+const wallFS = /* glsl */`varying vec3 vP; uniform vec3 uC; uniform float uTime,uS;
+  void main(){ float d=-vP.y, a=atan(vP.z,vP.x);
+    float w=sin(a*7.)*.012+sin(a*13.+1.)*.007;
+    vec3 c=vec3(.40,.25,.42);                       // 路基
+    c=mix(c,vec3(.93,.60,.36),step(.075,d+w));       // 土层
+    c=mix(c,vec3(.72,.38,.33),step(.17,d+w*1.6));
+    c=mix(c,vec3(.36,.17,.42),step(.28,d+w*2.));
+    float s=sin(a*4.+d*9.-uTime*2.4)*.5+.5;
+    vec3 deep=mix(vec3(.10,.03,.24),uC*.5+vec3(.05,0.,.16),smoothstep(.62,.68,s)*.55);
+    c=mix(c,deep,smoothstep(.36,.44,d+w));
+    c=mix(c,vec3(.03,.008,.09),smoothstep(.45,1.,d));
+    c*=.62+.38*smoothstep(-1.1,.8,-vP.z);
+    gl_FragColor=vec4(c,1.); }`;
+const floorFS = /* glsl */`varying vec3 vP; uniform vec3 uC; uniform float uTime;
+  float h(vec2 p){ return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5); }
+  void main(){ float r=length(vP.xz), a=atan(vP.z,vP.x);
+    float s=sin(a*3.+log(r+.06)*5.5+uTime*2.6);
+    vec3 c=mix(vec3(.035,.01,.10),uC*.62+vec3(.05,0.,.2),smoothstep(.25,.32,s)*smoothstep(1.,.25,r));
+    c=mix(c,uC*1.25+.25,smoothstep(.72,.78,s)*smoothstep(.85,.1,r)*.8);
+    c=mix(c,vec3(1.3,1.2,1.35),smoothstep(.17,.13,r+s*.02));
+    float q=a+uTime*.5+r*2.; vec2 g=vec2(q*5.,r*9.); vec2 f=fract(g)-.5; float k=h(floor(vec2(mod(g.x,31.4),g.y)));
+    c+=step(.86,k)*smoothstep(.16,.05,length(f))*(.5+.5*sin(uTime*4.+k*50.));
+    gl_FragColor=vec4(c,1.); }`;
+
+let uid = 0;
+export class Hole {
+  constructor(scene, user, color) {
+    this.id = ++uid; this.user = user; this.color = color; this.scene = scene;
+    this.x = this.z = 0; this.vx = this.vz = 0; this.score = 0; this.r = 0.01; this.tr = 1.5; this.dead = false; this.think = 0; this.chomp = 0; this.blink = 2 + Math.random() * 3; this.born = 0; this.goal = null; this.sink = 0; this.lx = 0; this.lz = 1; this.kills = 0;
+    const g = this.group = new THREE.Group(), c = new THREE.Color(color), uni = { uC: { value: c }, uTime: U.uTime };
+    const M = (geo, mat, p = g) => { const m = new THREE.Mesh(geo, mat); p.add(m); return m; };
+    this.mask = M(G.disc, maskMat); this.mask.renderOrder = -10; this.mask.position.y = 0.12;
+    this.wall = M(G.wall, new THREE.ShaderMaterial({ uniforms: uni, vertexShader: throatVS, fragmentShader: wallFS, side: THREE.BackSide }));
+    this.floor = M(G.disc, new THREE.ShaderMaterial({ uniforms: uni, vertexShader: throatVS, fragmentShader: floorFS }));
+    this.lipMat = new THREE.MeshStandardMaterial({ color, roughness: 0.28, emissive: color, emissiveIntensity: 0.16 });
+    this.lip = M(G.lip, this.lipMat); this.lip.castShadow = this.lip.receiveShadow = true;
+    this.face = new THREE.Group(); g.add(this.face); this.eyes = [];
+    for (const s of [-1, 1]) {
+      const e = new THREE.Group(); e.position.set(s * 0.36, 0.25, -1.02); this.face.add(e); const b = M(G.ball, white, e); b.scale.setScalar(0.27); b.castShadow = true;
+      const pu = new THREE.Group(); e.add(pu); const pp = M(G.ball, black, pu); pp.scale.set(0.155, 0.155, 0.08); pp.position.z = 0.215; const sh = M(G.ball, shine, pu); sh.scale.setScalar(0.048); sh.position.set(-0.05, 0.06, 0.285); const s2 = M(G.ball, shine, pu); s2.scale.setScalar(0.024); s2.position.set(0.055, -0.05, 0.285);
+      const lid = M(G.lid, this.lipMat, e); lid.scale.setScalar(0.27); lid.castShadow = true; this.eyes.push({ e, pu, lid });
+      const t = M(G.tooth, white, this.face); t.scale.set(0.21, 0.24, 0.16); t.position.set(s * 0.115, -0.13, -0.92); t.rotation.x = 0.12;
+    }
+    this.crown = new THREE.Group(); this.face.add(this.crown); this.crown.position.set(0, 0.62, -1.1); this.crown.rotation.x = 0.12;
+    const cr = M(new THREE.CylinderGeometry(0.29, 0.24, 0.16, 24, 1), gold, this.crown); cr.castShadow = true;
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.52, s = M(new THREE.ConeGeometry(0.095, 0.24, 8), gold, this.crown); s.position.set(Math.cos(a) * 0.24, 0.17, Math.sin(a) * 0.24); s.castShadow = true; const b = M(G.ball, i % 2 ? ruby : gold, this.crown); b.scale.setScalar(0.05); b.position.set(Math.cos(a) * 0.25, 0.3, Math.sin(a) * 0.25); }
+    const jb = M(G.ball, ruby, this.crown); jb.scale.set(0.07, 0.07, 0.04); jb.position.set(0, 0, 0.27); this.crown.visible = false; this.crownS = 0;
+    scene.add(g);
+  }
+  static radius(score) { return 1.5 * Math.pow(1 + score / 14, 0.37); }
+  gain(p) { this.score += p; this.tr = Math.min(17, Hole.radius(this.score)); this.chomp = Math.min(1, this.chomp + 0.25 + p / 120); }
+  // yaw：镜头方位角，脸始终朝向观众
+  update(dt, yaw, leader, t) {
+    this.born += dt; const pop = this.dead ? 0 : this.tr; this.r += (pop - this.r) * (1 - Math.exp(-dt * (this.dead ? 5 : 4))); this.chomp = Math.max(0, this.chomp - dt * 2.6);
+    const g = this.group, q = Math.sin(this.chomp * 9) * this.chomp * 0.09; g.position.set(this.x, 0.02 - this.sink, this.z); g.scale.set(this.r, this.r, this.r);
+    this.mask.position.y = 0.12 / Math.max(this.r, 0.1); const D = 1.75; this.wall.scale.y = D; this.floor.position.y = -D; this.floor.scale.setScalar(0.81);
+    this.lip.scale.set(1 + q * 0.5, 1 + q * 4 + Math.sin(t * 3 + this.id) * 0.06, 1 + q * 0.5);
+    this.face.rotation.y = yaw; this.face.position.y = q * 0.8 + Math.sin(t * 3 + this.id) * 0.012;
+    // 视线：往目标方向看（转到脸的局部空间）
+    const sp = Math.hypot(this.vx, this.vz); if (sp > 0.3) { this.lx += (this.vx / sp - this.lx) * Math.min(1, dt * 5); this.lz += (this.vz / sp - this.lz) * Math.min(1, dt * 5); }
+    const c = Math.cos(yaw), s = Math.sin(yaw), fx = this.lx * c - this.lz * s, fz = this.lx * s + this.lz * c;
+    this.blink -= dt; if (this.blink < -0.14) this.blink = 1.5 + Math.random() * 4; const bl = this.blink < 0 ? 1 : 0;
+    this.eyes.forEach(({ pu, lid, e }, i) => { pu.rotation.set(-0.55 + fz * 0.42, fx * 0.62, 0, 'YXZ'); lid.rotation.x = bl ? 0.75 : -0.62 + this.chomp * 0.35 + (this.hunting ? 0.2 : 0); lid.rotation.z = (i ? 1 : -1) * (this.hunting ? 0.3 : -0.06); const k = 1 + this.chomp * 0.12; e.scale.set(k, k * (1 - bl * 0.1), k); });
+    this.crownS += ((leader ? 1 : 0) - this.crownS) * Math.min(1, dt * 5); this.crown.visible = this.crownS > 0.02; this.crown.scale.setScalar(Math.max(0.01, this.crownS)); this.crown.rotation.y = Math.sin(t * 1.3) * 0.25; this.crown.position.y = 0.62 + Math.abs(Math.sin(t * 2.2)) * 0.05;
+  }
+  dispose() { this.scene.remove(this.group); this.wall.material.dispose(); this.floor.material.dispose(); this.lipMat.dispose(); }
+}
