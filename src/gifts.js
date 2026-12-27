@@ -20,9 +20,13 @@ export const TUNE = {
   FREE_MIN_PTS: 12,   // 小于此分值的物件不值得“卡住”
   FREE_MAX: 3,        // 同时进行的自然触发挑战上限
   SOLO: 30,           // 近多少秒只有一人活跃时，免费挑战只需一次助力
-  LOVE: { line: 12, recruit: 0.36, jump: 0.44, range: 3, time: 19 }, // 恋爱脑：队伍上限、招募间隔、跳洞间隔、魅惑半径倍数、持续秒数
+  LOVE: { line: 14, recruit: 0.29, jump: 0.35, range: 3, time: 19 }, // 恋爱脑：队伍上限、招募间隔、跳洞间隔、魅惑半径倍数、持续秒数
   SLAM: { range: 2.1, max: 12 },  // 打嗝火箭落地：波及半径倍数、最多吃几件
   CANDY: [7, 0.006],  // 每根仙女棒最后附赠的甜筒：[基础分, 当前分数百分比]
+  // 小礼物连送递减：第 n 个的得分 × 系数^n，不低于 floor；隔 reset 秒没再送则恢复。99 钻及以上不递减
+  COMBO: { tongue: 0.98, dash: 0.75, twin: 0.65, floor: 0.4, reset: 40 },
+  // 大体型放缓：半径超过 from 后，普通进食得分 × (from / 半径)^pow；礼物吃到的不打折
+  LATE: { from: 10, pow: 2.5 },
   CATCH: 0.5,         // 追赶加成上限：分数越落后于榜首，得分越高，最多 +50%
   // 全城蹦迪：演出秒数、节拍间隔 [最慢, 最快]、起跳范围 [起始, 每秒扩大]、每次重拍弹起件数 [热度 0, 热度满]、终场起飞件数
   // 热度 = 自然升温（最高 0.45）+ 观众发「嗨」；同一人每 hypeCd 秒计一次；snack 为参与者终场分到的美食份数
@@ -37,8 +41,8 @@ export const TUNE = {
 // rain 天降美食 [间隔秒, 基础分, 当前分数百分比]；armor 期间不会被吞；speed 移速倍率
 export const BUFFS = {
   dash:  { T: 7.2, boost: 1.12 },
-  gulp:  { T: 17, boost: 1.3, mag: [0.6, 1.5], armor: true, speed: 1.25 },
-  boom:  { T: 21, boost: 1.3, armor: true, speed: 1.2 },
+  gulp:  { T: 20, boost: 1.3, mag: [0.5, 1.8], armor: true, speed: 1.25 },
+  boom:  { T: 21, boost: 1.4, armor: true, speed: 1.2 },
   party: { T: 20.5, boost: 1.65, rain: [0.9, 30, 0.02], armor: true },
   super: { T: 26, boost: 1, armor: true },
 };

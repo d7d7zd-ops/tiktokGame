@@ -36,6 +36,7 @@ export class Skills {
     if (this.g.time < this.dur(key) + 0.5) { this.stash(ev.user, key, n); this.say(ev.user, 'giftNext', key); return; }
     this.queue(h, key, n); this.emit('gift', { hole: h, key, n });
   }
+  combo(h, key) { const l = this.S(h).combo ||= {}, C = T.COMBO, o = l[key]; const n = o && this.t - o.t < C.reset ? o.n + 1 : 0; l[key] = { n, t: this.t }; return Math.max(C.floor, C[key] ** n); }
   stash(user, key, n) { const m = this.pend.get(user.id) || {}; m[key] = (m[key] || 0) + n; this.pend.set(user.id, m); }
   joined(h) { const m = this.pend.get(h.user.id); if (!m) return; this.pend.delete(h.user.id); for (const k in m) { this.queue(h, k, m[k], 1.2); this.emit('gift', { hole: h, key: k, n: m[k] }); } }
   S(h) { return h.sk ||= { q: [], on: {}, ch: null }; }
@@ -149,7 +150,7 @@ export class Skills {
       if (u >= 1 && !c.freed) { c.freed = true; it.safe = this.t + 8; this.city.release(it); } if (c.e > 1.3) { h.mood = ''; this.endCh(c); }
     }
   }
-  endCh(c) { const h = c.h; h.stuck = false; h.ctl = null; h.mood = ''; h.up = [0, 0]; h.sqT = { x: 1, z: 1 }; h.fat = 0; this.stage.kill(c.jets); this.S(h).ch = null; if (c.kind === 'gift' && (c.phase === 'ok' || c.phase === 'fail')) { this.buff(h, 'gulp', BUFFS.gulp.T * (c.phase === 'ok' ? 1 : 0.5)); } this.open = this.open.filter(o => o !== c); h.think = 0; }
+  endCh(c) { const h = c.h; h.stuck = false; h.ctl = null; h.mood = ''; h.up = [0, 0]; h.sqT = { x: 1, z: 1 }; h.fat = 0; this.stage.kill(c.jets); this.S(h).ch = null; if (c.kind === 'gift' && (c.phase === 'ok' || c.phase === 'fail')) { this.buff(h, 'gulp', BUFFS.gulp.T); } this.open = this.open.filter(o => o !== c); h.think = 0; }
   jets(h) { // 顶起双眼的水柱
     const g = new THREE.Group(), e = this.stage.anim(g, 99, null, h.face); for (const i of [0, 1]) { const m = this.stage.mesh(STAGE_GEO.rod, basic('#9deaff')); m.rotation.x = -Math.PI / 2; m.position.set((i ? 1 : -1) * 0.36, -0.1, -1); g.add(m); } e.fn = () => { g.children.forEach((m, i) => m.scale.set(0.15, 0.15, Math.max(0.05, h.eyes[i].e.position.y + 0.02))); }; e.fn(); return e;
   }
@@ -170,14 +171,14 @@ export class Skills {
 
   /* ---------- 礼物技能（返回 true 表示结束） ---------- */
   tongue(h, n) {
-    const a = { n, t: 0, i: 0, first: true }; const next = () => { const R = T.suck(h.r) * 2, l = this.lockOf(h); let b = null, bs = -1e9; for (const [it, d] of this.near(h, R)) { if (!this.edible(h, it) || (it !== l && it.r > Math.max(0.95, h.r * 0.85))) continue; const s = (it === l ? 1e4 : 0) + it.pts * 3 - d; if (s > bs) { bs = s; b = it; } } if (b) this.city.hold(b); else { const an = Math.random() * 6.28; b = this.city.prop('lamp', h.x + Math.cos(an) * (h.r + 3), h.z + Math.sin(an) * (h.r + 3), { label: 'prop', s: 0.8 + h.r * 0.08 }); } a.it = b; a.x = b.x; a.z = b.z; a.t = 0; a.hit = false; a.y = Math.min(b.h * 0.55, 3); h.look = b; this.sfx('boing', h, a.i++); };
+    const a = { n, t: 0, i: 0, first: true }; const next = () => { if (a.i % T.GRABS === 0) a.mul = this.combo(h, 'tongue'); const R = T.suck(h.r) * 2, l = this.lockOf(h); let b = null, bs = -1e9; for (const [it, d] of this.near(h, R)) { if (!this.edible(h, it) || (it !== l && it.r > Math.max(0.95, h.r * 0.85))) continue; const s = (it === l ? 1e4 : 0) + it.pts * 3 - d; if (s > bs) { bs = s; b = it; } } if (b) this.city.hold(b); else { const an = Math.random() * 6.28; b = this.city.prop('lamp', h.x + Math.cos(an) * (h.r + 3), h.z + Math.sin(an) * (h.r + 3), { label: 'prop', s: 0.8 + h.r * 0.08 }); } a.it = b; a.x = b.x; a.z = b.z; a.t = 0; a.hit = false; a.y = Math.min(b.h * 0.55, 3); h.look = b; this.sfx('boing', h, a.i++); };
     a.obj = this.stage.tongue(h.color); next();
     a.step = dt => {
       a.t += dt; const quick = a.i > 1, t0 = quick ? 0 : 0.1, t1 = quick ? 0.1 : 0.35, t2 = quick ? 0.25 : 0.6, it = a.it, from = [h.x, 0.1, h.z], tw = [a.x, a.y, a.z]; let p;
       if (a.t < t1) { const u = out(clamp((a.t - t0) / (t1 - t0), 0, 1)); p = [h.x + (tw[0] - h.x) * u, 0.1 + tw[1] * u, h.z + (tw[2] - h.z) * u]; }
       else { const u = clamp((a.t - t1) / (t2 - t1), 0, 1), e = u * u; it.x = a.x + (h.x - a.x) * e; it.z = a.z + (h.z - a.z) * e; it.lift = Math.sin(u * 3.14) * 1.2; const an = Math.atan2(a.z - h.z, a.x - h.x); it.tiltX = Math.sin(an) * u * 1.1; it.tiltZ = -Math.cos(an) * u * 1.1; it.dirty = true; p = [it.x, a.y * (1 - e * 0.8) + it.lift, it.z]; }
       a.obj.obj.visible = a.t > t0 && !a.hit; a.obj.obj.userData.set(from, p, 0.16 + h.r * 0.075);
-      if (a.t >= t2 && !a.hit) { a.hit = true; this.g.swallow(h, it); h.chomp = 1; if (it.type === 'lamp') { h.flash = 0.25; this.sfx('switch', h); } if (it.type === 'bin') this.stage.wear(this.city, h, 'lid', 1, (u, dt, m) => { m.scale.setScalar(0.7); m.rotation.y = u * 6; }); if (a.i === 3) this.stage.wave(h, h.r, h.r * 1.8, 0.3, '#ffffff'); if (--a.n % T.GRABS === 0) this.food(h, ['icecone'], Math.round(T.CANDY[0] + h.score * T.CANDY[1])); if (a.n > 0) { next(); return; } }
+      if (a.t >= t2 && !a.hit) { a.hit = true; this.g.swallow(h, it, a.mul); h.chomp = 1; if (it.type === 'lamp') { h.flash = 0.25; this.sfx('switch', h); } if (it.type === 'bin') this.stage.wear(this.city, h, 'lid', 1, (u, dt, m) => { m.scale.setScalar(0.7); m.rotation.y = u * 6; }); if (a.i === 3) this.stage.wave(h, h.r, h.r * 1.8, 0.3, '#ffffff'); if (--a.n % T.GRABS === 0) this.food(h, ['icecone'], Math.max(1, Math.round((T.CANDY[0] + h.score * T.CANDY[1]) * a.mul))); if (a.n > 0) { next(); return; } }
       if (a.t >= 0.8 || (a.hit && quick)) { a.done = true; return true; }
     };
     a.cancel = () => { this.stage.kill(a.obj); h.look = null; if (!a.hit) this.city.release(a.it); }; return a;
@@ -185,7 +186,7 @@ export class Skills {
   blocked(h, x, z, skip) { const dx = x - h.x, dz = z - h.z, L = dx * dx + dz * dz || 1; for (const o of this.city.items) { if (o === skip || !o.solid || o.state !== IDLE || o.pts < BUILD || o.r * NEED <= h.r) continue; const u = clamp(((o.x - h.x) * dx + (o.z - h.z) * dz) / L, 0, 1); if (hyp(h.x + dx * u - o.x, h.z + dz * u - o.z) < o.r * 0.85 + h.r * 0.35) return true; } return this.g.holes.some(o => o !== h && !o.dead && o.r > h.r * 1.15 && hyp(o.x - x, o.z - z) < o.r + h.r); }
   // 打嗝火箭：四个越来越大的嗝 → 憋红脸 → 崩上天 → 砸坑
   dash(h) {
-    const BURPS = 4, HOLD = 0.45 + 0.85 * BURPS, UP = HOLD + 0.95, DOWN = UP + 1.15, END = DOWN + 0.8, a = { t: 0, leg: -1, it: null, end: END }; this.buff(h, 'dash'); h.ctl = { x: 0, z: 0 }; h.mood = 'shut'; let dir = [h.lx, h.lz];
+    const BURPS = 4, HOLD = 0.45 + 0.85 * BURPS, UP = HOLD + 0.95, DOWN = UP + 1.15, END = DOWN + 0.8, a = { t: 0, leg: -1, it: null, end: END }; this.buff(h, 'dash'); h.combo = this.combo(h, 'dash'); h.ctl = { x: 0, z: 0 }; h.mood = 'shut'; let dir = [h.lx, h.lz];
     const plan = () => { const L = 15 + h.r * 2.6, l = this.lockOf(h), c = []; for (const [it, d] of this.near(h, L)) if (this.edible(h, it) && d < L && d > 0.5) c.push([it, d]); c.sort((p, q) => q[0].pts - p[0].pts); let b = null, bs = -1e9; for (const [it, d] of c.slice(0, 40)) { let den = 0; for (const [o] of c) if (o !== it && hyp(o.x - it.x, o.z - it.z) < 7) den += o.pts; const s = (it === l ? 1e4 : 0) + it.pts * 2 + den * 0.5 - d * 0.2; if (s > bs && !this.blocked(h, it.x, it.z, it)) { bs = s; b = it; } } a.next = b; if (b) this.stage.route([[h.x, h.z], [b.x, b.z]], h.color, 0.8); };
     // 落点：附近可吃分值最密的地方，避开更大的黑洞
     const spot = () => { const L = 24 + h.r * 2, R = h.r * T.SLAM.range, c = []; for (const [it, d] of this.near(h, L + R)) if (this.edible(h, it)) c.push(it); let b = [h.x, h.z], bs = -1; for (const p of c) { if (hyp(p.x - h.x, p.z - h.z) > L || this.g.holes.some(o => o !== h && !o.dead && o.tr > h.tr * 1.15 && hyp(o.x - p.x, o.z - p.z) < o.r + h.r + 3)) continue; let s = 0; for (const o of c) if (hyp(o.x - p.x, o.z - p.z) < R) s += o.pts; if (s > bs) { bs = s; b = [p.x, p.z]; } } return b; };
@@ -210,16 +211,16 @@ export class Skills {
       }
       return t >= END;
     };
-    a.cancel = () => { this.land(h); this.free(h); }; return a;
+    a.cancel = () => { this.land(h); h.combo = undefined; this.free(h); }; return a;
   }
   takeoff(h) { h.air = true; h.wall.material.side = THREE.DoubleSide; h.wall.material.needsUpdate = true; }
   land(h) { h.y = 0; h.air = false; h.hot = false; h.noEat = false; h.up = [0, 0]; if (h.wall.material.side !== THREE.BackSide) { h.wall.material.side = THREE.BackSide; h.wall.material.needsUpdate = true; } }
   free(h) { h.noEat = false; h.look = null; h.mood = ''; h.sqT = { x: 1, z: 1 }; h.fat = 0; if (!h.stuck) h.ctl = null; }
   twin(h) { // 两只分身，各走一侧
-    h.twins = []; const l = [this.one(h, 1), this.one(h, -1)]; let n = 0; this.sfx('split', h);
+    h.twins = []; const mul = this.combo(h, 'twin'), l = [this.one(h, 1, mul), this.one(h, -1, mul)]; let n = 0; this.sfx('split', h);
     return { step: dt => { for (const a of l) if (!a.over && a.step(dt)) { n += a.bag.length; a.cancel(); a.over = true; } if (l.every(a => a.over)) { this.emit('twinBack', { hole: h, n }); return true; } }, cancel: () => { for (const a of l) if (!a.over) { a.cancel(); a.over = true; } h.twins = null; } };
   }
-  one(h, sd) {
+  one(h, sd, mul = 1) {
     const w = new Hole(this.g.scene, { ...h.user, twin: true }, h.color), a = { t: 0, bag: [], it: null, w }; w.odd = true; w.x = h.x; w.z = h.z; w.owner = h; const R = Math.max(1.2, h.r * 0.72); h.twins.push(w); const an = Math.atan2(h.lx, h.lz) + 1.6 * sd;
     a.step = dt => {
       a.t += dt; const t = a.t; w.tr = t < 0.3 ? 0.4 : R; w.born = 9; let tx, tz, v;
@@ -229,7 +230,7 @@ export class Skills {
         if (a.it) { tx = a.it.x; tz = a.it.z; v = 23; if (hyp(tx - w.x, tz - w.z) < Math.max(0.5, w.r - a.it.r * 0.35)) { const it = a.it; this.city.eat(it, w); w.chomp = 1; w.fat = Math.min(1.6, 0.2 * (a.bag.length + 1)); a.bag.push(it); a.it = null; this.sfx('pop', h, a.bag.length); } } else { tx = w.x + Math.sin(an) * 9; tz = w.z + Math.cos(an) * 9; v = 6; }
       } else { const left = 14.95 - t; if (!a.back) { a.back = true; this.stage.route([[w.x, w.z], [h.x, h.z]], h.color, 1); } w.y = 0; tx = h.x; tz = h.z; const d = hyp(tx - w.x, tz - w.z); v = d / Math.max(0.05, left); w.mood = h.mood || 'wide'; }
       if (tx != null) { const x = tx - w.x, z = tz - w.z, l = hyp(x, z) || 1, m = Math.min(l, v * dt); w.vx = x / l * v; w.vz = z / l * v; w.x += x / l * m; w.z += z / l * m; }
-      if (t >= 15 || (t > 13.8 && hyp(h.x - w.x, h.z - w.z) < h.r * 0.5)) { a.home = true; for (const it of a.bag) { const pts = this.g.gain(h, it.pts); this.emit('eat', { hole: h, item: it, pts }); } h.chomp = 1; this.stage.wave(h, h.r, h.r * 1.7, 0.4, h.color); this.sfx('thud', h); h.eaten += a.bag.length; return true; }
+      if (t >= 15 || (t > 13.8 && hyp(h.x - w.x, h.z - w.z) < h.r * 0.5)) { a.home = true; for (const it of a.bag) { const pts = this.g.gain(h, it.pts * mul, true); this.emit('eat', { hole: h, item: it, pts }); } h.chomp = 1; this.stage.wave(h, h.r, h.r * 1.7, 0.4, h.color); this.sfx('thud', h); h.eaten += a.bag.length; return true; }
     };
     a.cancel = () => { if (!a.home) for (const it of a.bag) this.city.regrow(it); a.bag = []; w.dispose(); }; return a;
   }

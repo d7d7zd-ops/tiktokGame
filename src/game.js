@@ -18,9 +18,12 @@ export class Game {
   find(id) { return this.holes.find(h => h.user.id === id && !h.dead); }
   // 追赶加成：对所有人一视同仁，与送礼无关
   catchUp(h) { const L = this.leader && !this.leader.dead ? this.leader.score : 0; return h === this.leader || L <= h.score ? 1 : 1 + TUNE.CATCH * (1 - h.score / L) * Math.min(1, L / 300); }
-  gain(h, p) { p *= this.catchUp(h); h.gain(p); return p; }
+  late(h) { return h.tr > TUNE.LATE.from ? Math.pow(TUNE.LATE.from / h.tr, TUNE.LATE.pow) : 1; }
+  // gift：由礼物带来的进食，不受大体型放缓影响
+  gain(h, p, gift = h.armor) { p *= this.catchUp(h) * (gift ? 1 : this.late(h)); h.gain(p); return p; }
   // 唯一的加分出口：物件真正落口才调用，道具不计分
-  swallow(h, it) { this.city.eat(it, h); if (it.prop && !it.pts) return; h.eaten++; const pts = this.gain(h, it.pts * (h.giant ? TUNE.SUPER.pts : 1)); this.emit('eat', { hole: h, item: it, pts }); if (it.pts >= 39) this.fx.dust(it.x, it.z, it.r, it.tint); else if (it.pts >= 5) this.fx.burst(it.x, 0.8, it.z, h.color, 5, 0.8); }
+  // mul：小礼物连送递减系数，给出即视为礼物所得
+  swallow(h, it, mul = h.combo) { this.city.eat(it, h); if (it.prop && !it.pts) return; h.eaten++; const pts = this.gain(h, it.pts * (mul ?? 1) * (h.giant ? TUNE.SUPER.pts : 1), h.armor || it.prop || mul != null); this.emit('eat', { hole: h, item: it, pts }); if (it.pts >= 39) this.fx.dust(it.x, it.z, it.r, it.tint); else if (it.pts >= 5) this.fx.burst(it.x, 0.8, it.z, h.color, 5, 0.8); }
   alive() { return this.holes.filter(h => !h.dead); }
   join(user) {
     const old = this.holes.find(h => h.user.id === user.id && !h.dead); if (old) { this.emit('again', { hole: old }); return old; }
