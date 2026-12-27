@@ -16,7 +16,7 @@ float vnoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
 `;
 
 // aKind: 0 普通 1 可染色 2 玻璃 3 自发光 4 草 5 沙 6 地砖 7 水
-export function toyMaterial({ ground = false } = {}) {
+export function toyMaterial({ ground = false, tray = false } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.62, metalness: 0 });
   if (ground) {
     m.stencilWrite = true;
@@ -24,6 +24,7 @@ export function toyMaterial({ ground = false } = {}) {
     m.stencilFunc = THREE.NotEqualStencilFunc;
     m.roughness = 0.95;
   }
+  if (tray) { m.stencilWrite = true; m.stencilRef = 2; m.stencilFunc = THREE.NotEqualStencilFunc; } // 托盘只被托盘上的洞开口
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader
@@ -32,22 +33,22 @@ export function toyMaterial({ ground = false } = {}) {
         #ifdef USE_INSTANCING
           attribute vec3 aTint;
         #endif
-        varying vec3 vCol; varying float vKind; varying vec3 vW; varying vec3 vWN;`)
+        varying vec3 vCol; varying float vKind; varying vec3 vW; varying vec3 vWN; varying float vKeep;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
-        vec4 wp_=vec4(transformed,1.); vec3 wn_=objectNormal; vCol=aColor; vKind=aKind;
+        vec4 wp_=vec4(transformed,1.); vec3 wn_=objectNormal; vCol=aColor; vKind=aKind; vKeep=1.;
         #ifdef USE_INSTANCING
           wp_=instanceMatrix*wp_; wn_=mat3(instanceMatrix)*wn_;
-          if(aKind>.5&&aKind<1.5) vCol=aColor*aTint;
+          vKeep=step(7.,aTint.r); if(aKind>.5&&aKind<1.5) vCol=aColor*(aTint-vec3(vKeep*8.,0.,0.));
         #endif
         vW=(modelMatrix*wp_).xyz; vWN=normalize(mat3(modelMatrix)*wn_);`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vCol; varying float vKind; varying vec3 vW; varying vec3 vWN;
+        varying vec3 vCol; varying float vKind; varying vec3 vW; varying vec3 vWN; varying float vKeep;
         uniform float uTime; uniform vec4 uFocus; ${NOISE}
         float bayer(vec2 p){ ivec2 q=ivec2(mod(p,4.)); int i=q.x+q.y*4;
           int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[i])+.5)/16.; }`)
       .replace('#include <clipping_planes_fragment>', ground ? '' : `
-        if(uFocus.z>0. && vW.y>5. && vViewPosition.z<uFocus.w){
+        if(vKeep<.5 && uFocus.z>0. && vW.y>5. && vViewPosition.z<uFocus.w){
           float k=smoothstep(uFocus.z*1.25,uFocus.z*.75,distance(gl_FragCoord.xy,uFocus.xy))
                  *smoothstep(5.,8.,vW.y);
           if(k*.86>bayer(gl_FragCoord.xy)) discard;

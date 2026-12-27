@@ -6,7 +6,7 @@ import { toyMaterial, seaMaterial, U } from './toon.js';
 export const N = 6, BLOCK = 36, ROAD = 10, PITCH = BLOCK + ROAD, HALF = (N * PITCH + ROAD) / 2, BEACH = 22, EDGE = HALF + BEACH;
 const bc = i => -HALF + ROAD + BLOCK / 2 + i * PITCH;   // 街区中心
 const rc = k => -HALF + ROAD / 2 + k * PITCH;           // 道路中心
-export const GONE = 2, IDLE = 0, FALL = 1, POP = 3;
+export const GONE = 2, IDLE = 0, FALL = 1, POP = 3, HELD = 4; // HELD：被某个技能预留，其他黑洞不可争抢
 
 export function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -201,9 +201,21 @@ export class City {
     this.blob = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), bm, this.items.length); this.blob.frustumCulled = false; this.blob.renderOrder = 1; this.scene.add(this.blob);
   }
 
+  /* 演出道具：接口与物件一致，但不在 items 里，永不进入排名 */
+  prop(type, x, z, o = {}) {
+    const T = TYPES[type]; this.geo ||= {}; this.pmat ||= toyMaterial(); this.tmat ||= toyMaterial({ tray: true });
+    if (!this.geo[type]) { const g = this.geo[type] = buildModel(type), a = g.attributes.aColor, k = g.attributes.aKind; if (T.tints) { _c.set(T.tints[0]); for (let i = 0; i < k.count; i++) if (k.getX(i) === 1) a.setXYZ(i, a.getX(i) * _c.r, a.getY(i) * _c.g, a.getZ(i) * _c.b); } }
+    const mesh = new THREE.Mesh(this.geo[type], type === 'slice' ? this.tmat : this.pmat); mesh.castShadow = mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; this.scene.add(mesh);
+    const s = o.s ?? 1, it = { prop: true, type, T, mesh, x, z, y: o.y ?? 0.13, rot: o.rot ?? 0, s, r: T.r * s, h: T.h * s, pts: 0, state: HELD, t: 0, sx: 1, sy: 1, tiltX: 0, tiltZ: 0, drop: 0, wob: 0, m: new Float32Array(16), hx: x, hz: z, label: o.label, tint: [1, 0.85, 0.7] }; (this.props ||= []).push(it); return it;
+  }
+  drop(p) { p.state = GONE; this.scene.remove(p.mesh); }
+  // 释放预留：放回原处，不结算
+  release(it) { if (it.prop) return this.drop(it); if (it.state !== HELD) return; it.state = IDLE; it.tiltX = it.tiltZ = it.drop = it.ox2 = it.oz2 = 0; it.lift = 0; it.sx = it.sy = 1; if (it.keep) { it.x = it.keep[0]; it.z = it.keep[1]; it.rot = it.keep[2]; } it.dirty = true; }
+  hold(it) { it.keep = [it.x, it.z, it.rot]; it.state = HELD; it.wob = 0; it.dirty = true; }
+
   /* 被黑洞吃掉 */
-  eat(it, hole) { it.state = FALL; it.t = 0; it.vy = 0; it.hole = hole; it.ox = it.x - hole.x; it.oz = it.z - hole.z; it.rad = hole.r; it.ang = Math.atan2(it.oz, it.ox); it.spin = (Math.random() - 0.5) * 3; it.drop = 0; if (it.linked) for (const l of it.linked) { l.state = GONE; } }
-  regrow(it) { it.state = POP; it.t = 0; it.x = it.hx; it.z = it.hz; it.rot = it.hrot; it.tiltX = it.tiltZ = 0; it.drop = 0; it.dirty = true; if (this.cars.includes(it)) { if (it.turn) [it.dx, it.dz] = it.turn; this.seg(it); it.u = Math.random() * it.len; it.v = 0; } if (it.linked) for (const l of it.linked) { l.state = POP; l.t = 0; l.dirty = true; } }
+  eat(it, hole) { it.x += it.ox2 || 0; it.z += it.oz2 || 0; it.ox2 = it.oz2 = 0; it.state = FALL; it.t = 0; it.vy = 0; it.hole = hole; it.ox = it.x - hole.x; it.oz = it.z - hole.z; it.rad = hole.r; it.ang = Math.atan2(it.oz, it.ox); it.spin = (Math.random() - 0.5) * 3; it.drop = (it.drop || 0) - (it.lift || 0); it.lift = 0; if (it.linked) for (const l of it.linked) { l.state = GONE; } }
+  regrow(it) { it.ox2 = it.oz2 = it.lift = 0; it.state = POP; it.t = 0; it.x = it.hx; it.z = it.hz; it.rot = it.hrot; it.tiltX = it.tiltZ = 0; it.drop = 0; it.dirty = true; if (this.cars.includes(it)) { if (it.turn) [it.dx, it.dz] = it.turn; this.seg(it); it.u = Math.random() * it.len; it.v = 0; } if (it.linked) for (const l of it.linked) { l.state = POP; l.t = 0; l.dirty = true; } }
   reset() { for (const it of this.items) if (it.state !== IDLE && !it.parent) this.regrow(it); }
 
   update(dt, holes) {
@@ -213,13 +225,11 @@ export class City {
     const R = 9, sp = this.t * 0.16;
     if (this.wheel.state !== GONE) { this.wheel.tiltZ = sp; this.wheel.dirty = true; this.cabins.forEach((c, i) => { const a = sp + i * Math.PI * 2 / CABINS; c.x = c.hx + Math.cos(a) * R; c.y = WHEEL_Y + Math.sin(a) * R; c.dirty = true; }); }
     for (const f of this.floaters) { f.y = (f.fl === 1 ? -1.2 : f.by) + Math.sin(this.t * (f.fl === 1 ? 1.4 : 0.35) + f.hx) * (f.fl === 1 ? 0.25 : 1.4); if (f.fl === 1) f.tiltZ = Math.sin(this.t * 1.1 + f.hz) * 0.07; f.dirty = true; }
+    if (this.props) { for (const p of this.props) if (p.state === FALL) this.fall(p, dt); this.props = this.props.filter(p => { if (p.state === GONE) this.scene.remove(p.mesh); return p.state !== GONE; }); }
     for (const it of this.items) {
-      if (it.state === FALL) {
-        it.t += dt; const h = it.hole, big = Math.min(1, it.h / 14);
-        it.vy += dt * (34 - big * 14) * (it.t < 0.12 + big * 0.25 ? 0.25 : 1); it.drop += it.vy * dt; const k = Math.exp(-it.t * 2.6); const lim = Math.max(0, it.rad - it.r * 0.8); const d = Math.min(Math.hypot(it.ox, it.oz), lim + 3 * k) * k;
-        it.x = h.x + Math.cos(it.ang) * d; it.z = h.z + Math.sin(it.ang) * d; const tl = Math.min(1.25 - big * 0.65, it.t * (1.9 - big)); it.tiltX = -Math.sin(it.ang) * tl; it.tiltZ = Math.cos(it.ang) * tl; it.rot += it.spin * dt; it.sx = it.sy = 1 - Math.min(0.45, it.t * 0.35); it.dirty = true;
-        if (it.drop > it.h + it.rad * 1.9 + 2 || it.t > 3) { it.state = GONE; it.t = 24 + Math.random() * 12; }
-      } else if (it.state === GONE && !it.parent) {
+      if (it.state === FALL) this.fall(it, dt);
+
+      else if (it.state === GONE && !it.parent) {
         it.t -= dt; if (it.t < 0) { if (holes.every(h => Math.hypot(h.x - it.hx, h.z - it.hz) > h.r + it.r + 5)) this.regrow(it); else it.t = 4; }
       } else if (it.state === POP) {
         it.t += dt; const u = Math.min(1, it.t / 0.75), e = 1 - Math.pow(2, -9 * u) * Math.cos(u * 11); it.sy = Math.max(0.01, e); it.sx = Math.max(0.01, 0.55 + 0.45 * u + (e - 1) * -0.35); it.dirty = true; if (u >= 1) { it.sx = it.sy = 1; it.state = IDLE; }
@@ -227,20 +237,27 @@ export class City {
     }
   }
 
+  fall(it, dt) {
+    it.t += dt; const h = it.hole, big = Math.min(1, it.h / 14);
+    it.vy += dt * (34 - big * 14) * (it.t < 0.12 + big * 0.25 ? 0.25 : 1); it.drop += it.vy * dt; const k = Math.exp(-it.t * 2.6); const lim = Math.max(0, it.rad - it.r * 0.8); const d = Math.min(Math.hypot(it.ox, it.oz), lim + 3 * k) * k;
+    it.x = h.x + Math.cos(it.ang) * d; it.z = h.z + Math.sin(it.ang) * d; const tl = Math.min(1.25 - big * 0.65, it.t * (1.9 - big)); it.tiltX = -Math.sin(it.ang) * tl; it.tiltZ = Math.cos(it.ang) * tl; it.rot += it.spin * dt; it.sx = it.sy = 1 - Math.min(0.45, it.t * 0.35); it.dirty = true;
+    if (it.drop > it.h + it.rad * 1.9 + 2 || it.t > 3) { it.state = GONE; it.t = 24 + Math.random() * 12; }
+  }
   compose(it) {
     _q.setFromEuler(_e.set(it.tiltX, 0, it.tiltZ, 'YXZ')); _q2.setFromAxisAngle(_ax.set(0, 1, 0), it.rot); _q.multiply(_q2);
-    _m.compose(_p.set(it.x, it.y - (it.drop || 0) + (it.hop || 0), it.z), _q, _s.set(it.s * it.sx, it.s * it.sy, it.s * it.sx)); _m.toArray(it.m); it.dirty = false;
+    _m.compose(_p.set(it.x + (it.ox2 || 0), it.y - (it.drop || 0) + (it.hop || 0) + (it.lift || 0), it.z + (it.oz2 || 0)), _q, _s.set(it.s * it.sx, it.s * it.sy, it.s * it.sx)); _m.toArray(it.m); it.dirty = false;
   }
   // 逐帧剔除并压缩实例数据，只上传可见部分
   sync(frustum) {
+    if (this.props) for (const p of this.props) { this.compose(p); p.mesh.matrix.fromArray(p.m); p.mesh.matrixWorldNeedsUpdate = true; }
     let bn = 0; const B = this.blob.instanceMatrix.array;
     for (const name in this.byType) {
       const im = this.meshes[name], M = im.instanceMatrix.array, Tn = im.userData.tint.array, rad = im.userData.rad + 6; let n = 0;
       for (const it of this.byType[name]) {
         if (it.state === GONE) continue;
         _sp.center.set(it.x, it.y + im.userData.cy, it.z); _sp.radius = rad * it.s; if (!frustum.intersectsSphere(_sp)) continue;
-        if (it.dirty) this.compose(it); M.set(it.m, n * 16); Tn.set(it.tint, n * 3); n++;
-        if ((it.solid || it.person) && it.state !== FALL) { const s = it.r * 1.42 * it.sx + 0.25, o = bn++ * 16; B.fill(0, o, o + 16); const c = Math.cos(it.rot) * s, q = Math.sin(it.rot) * s, w = it.T === TYPES.bus ? 0.6 : name === 'sedan' || name === 'taxi' || name.endsWith('van') ? 0.72 : 1; B[o] = c * w; B[o + 2] = -q * w; B[o + 5] = 1; B[o + 8] = q; B[o + 10] = c; B[o + 12] = it.x; B[o + 13] = it.y < 0.1 ? 0.04 : 0.24; B[o + 14] = it.z; B[o + 15] = 1; }
+        if (it.dirty) this.compose(it); M.set(it.m, n * 16); Tn.set(it.tint, n * 3); if (it.state === HELD || it.state === FALL) Tn[n * 3] += 8; n++;
+        if ((it.solid || it.person) && it.state !== FALL && it.state !== HELD) { const s = it.r * 1.42 * it.sx + 0.25, o = bn++ * 16; B.fill(0, o, o + 16); const c = Math.cos(it.rot) * s, q = Math.sin(it.rot) * s, w = it.T === TYPES.bus ? 0.6 : name === 'sedan' || name === 'taxi' || name.endsWith('van') ? 0.72 : 1; B[o] = c * w; B[o + 2] = -q * w; B[o + 5] = 1; B[o + 8] = q; B[o + 10] = c; B[o + 12] = it.x; B[o + 13] = it.y < 0.1 ? 0.04 : 0.24; B[o + 14] = it.z; B[o + 15] = 1; }
       }
       im.count = n; im.visible = n > 0; const a = im.instanceMatrix, t = im.userData.tint; a.clearUpdateRanges(); a.addUpdateRange(0, n * 16); a.needsUpdate = true; t.clearUpdateRanges(); t.addUpdateRange(0, n * 3); t.needsUpdate = true;
     }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>黑洞吞城</title>
-<meta name="claude:search" content="黑洞吞城 (Hole Town)：竖屏 9:16 的卡通 3D 直播弹幕互动游戏原型。观众发送「加入」获得一个有眼睛的黑洞，自动在海岛玩具城里吞吃路灯、汽车和高楼，路人会撑伞跳开、不会被吞，越吃越大，镜头自动切换跟拍。类似 Hole.io。">
+<meta name="claude:search" content="黑洞吞城 (Hole Town)：竖屏 9:16 的卡通 3D 直播弹幕互动游戏原型。观众发送「加入」获得一个有眼睛的黑洞，自动在海岛玩具城里吞吃路灯、汽车和高楼，路人会撑伞跳开、不会被吞，越吃越大，镜头自动切换跟拍。含七种礼物技能、差一口合力挑战和测试面板。类似 Hole.io。">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/src/style.css">
 </head>
@@ -12,8 +12,13 @@
 <div class="mask m1">主播信息区</div><div class="mask m2">评论与礼物区</div></main>
 <aside>
 <h2>模拟弹幕</h2>
-<form id="sim"><label for="who">观众昵称</label><input id="who" name="who" placeholder="留空则自动取名" maxlength="16" autocomplete="off">
+<form id="sim"><label for="who">观众昵称</label><input id="who" name="who" value="小测试" maxlength="16" autocomplete="off">
 <label for="say">评论内容</label><input id="say" name="say" value="加入" maxlength="30" autocomplete="off"><button>发送评论</button></form>
+<div id="cmds" class="grid"></div>
+<h2>送礼物</h2><label for="combo">连送数量</label><select id="combo"><option>1</option><option>3</option><option>10</option></select>
+<div id="gifts" class="grid g2"></div>
+<button id="scene">演示：喷泉卡住了</button><button id="guest">另一位观众帮忙</button>
+<label class="ck"><input type="checkbox" id="helpers" checked>模拟观众会帮忙</label><label class="ck"><input type="checkbox" id="spend">模拟观众自动送礼</label><label class="ck"><input type="checkbox" id="snd" checked>音效</label>
 <h2>镜头</h2><button id="next">切到下一个目标</button><button id="wide">全城俯瞰</button>
 <label class="ck"><input type="checkbox" id="safe">显示 TikTok 界面遮挡示意</label>
 </aside>

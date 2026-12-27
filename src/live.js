@@ -1,4 +1,4 @@
-// 指令来源。游戏只认一种事件：{type:'chat', user:{id,name,avatar}, text}
+// 指令来源。游戏只认两种事件：chat（评论）与 gift（礼物），格式见 README
 // 1) 正式直播：?ws=ws://127.0.0.1:8765 ，由开播端的弹幕中转程序推送上述 JSON
 // 2) 演示：模拟观众（?bots=0 关闭）
 const NAMES = ['Mia_07', '奶茶不加糖', 'jake.w', '小熊软糖', 'Luna🌙', '阿泽今天早睡', 'Sofia', 'tommy_eats', '草莓暴击', 'Kai', '周末不上班', 'nana.xo', 'BigBen', '一颗柠檬', 'Leo_the_2nd', '猫猫头', 'Ruby', '打工人小陈', 'oscar99', '芝士就是力量', 'Hana', '西瓜味的夏天', 'zoe.zip', '迷路的鲸鱼', 'Marco', '不吃香菜', 'ivy_lee', '晚风', 'Theo', '蛋黄酥'];
@@ -12,14 +12,22 @@ export function avatar(seed) {
 export const makeUser = name => ({ id: name, name, avatar: avatar(name) });
 
 export class Bots {
-  constructor(game, size) { this.g = game; this.size = size; this.t = 0; this.names = NAMES.slice().sort(() => Math.random() - 0.5); }
+  constructor(game, size) { this.g = game; this.size = size; this.t = 0; this.helpers = true; this.spend = false; this.gt = 6; this.plan = []; this.names = NAMES.slice().sort(() => Math.random() - 0.5); }
   update(dt) { // 人少补得快，满员后偶尔来一个
-    if (this.g.phase !== 'play') return; this.t -= dt; if (this.t > 0) return; const n = this.g.alive().length; this.t = n < this.size * 0.6 ? 0.35 : 2.5 + Math.random() * 3; if (n >= this.size) return;
+    if (this.g.phase !== 'play') { this.plan = []; return; } const S = this.g.skills, say = (n, text) => this.g.handle({ type: 'chat', user: makeUser(n), text }), any = () => this.names[Math.random() * this.names.length | 0];
+    if (this.helpers) { // 模拟观众帮忙、投票、分一口
+      for (const c of S.open) if (!c.bot) { c.bot = true; if (Math.random() < 0.75) this.plan.push({ t: 2.6 + Math.random() * 4, f: () => say(any(), '帮' + c.no) }); if (c.h.user.demo !== false && Math.random() < 0.6) this.plan.push({ t: 1.5 + Math.random() * 4, f: () => say(c.h.user.name, '爆吸') }); }
+      for (const h of this.g.holes) { const a = h.sk?.on.main; if (a?.votes && !a.bot) { a.bot = true; for (let i = 0; i < 7; i++) this.plan.push({ t: 1 + Math.random() * 3.6, f: () => say(any(), Math.random() < 0.55 ? '走左' : '走右') }); } }
+      for (const s of S.shows) if (!s.bot) { s.bot = true; for (let i = 0; i < 9; i++) this.plan.push({ t: 2.9 + Math.random() * 5, f: () => say(this.names[i], '分一口') }); }
+    }
+    for (const p of this.plan) { p.t -= dt; if (p.t <= 0) p.f(); } this.plan = this.plan.filter(p => p.t > 0);
+    if (this.spend && (this.gt -= dt) < 0) { this.gt = 5 + Math.random() * 6; const l = this.g.alive().filter(h => h.user.demo !== false), k = ['tongue', 'tongue', 'tongue', 'dash', 'dash', 'twin', 'twin', 'gulp', 'boom', 'tour', 'pizza']; if (l.length) this.g.handle({ type: 'gift', user: l[Math.random() * l.length | 0].user, gift: k[Math.random() * k.length | 0], count: 1 }); }
+    this.t -= dt; if (this.t > 0) return; const n = this.g.alive().length; this.t = n < this.size * 0.6 ? 0.35 : 2.5 + Math.random() * 3; if (n >= this.size) return;
     const u = this.names.find(x => !this.g.holes.some(h => h.user.id === x)); if (!u) return; this.names.push(this.names.splice(this.names.indexOf(u), 1)[0]); this.g.handle({ type: 'chat', user: makeUser(u), text: '加入' });
   }
 }
 export function connect(url, onEvent) {
   let wait = 1000; const open = () => { let ws; try { ws = new WebSocket(url); } catch (e) { console.error('ws 地址无效', url, e); return; }
-    ws.onopen = () => { wait = 1000; }; ws.onmessage = m => { let e; try { e = JSON.parse(m.data); } catch { return; } const id = e?.user?.id ?? e?.user?.name; if (e?.type !== 'chat' || id == null) return; const name = String(e.user.name ?? id).slice(0, 24); onEvent({ type: 'chat', text: String(e.text ?? ''), user: { id: String(id), name, avatar: /^https:/.test(e.user.avatar) ? e.user.avatar : avatar(name) } }); };
+    ws.onopen = () => { wait = 1000; }; ws.onmessage = m => { let e; try { e = JSON.parse(m.data); } catch { return; } const id = e?.user?.id ?? e?.user?.name; if (!['chat', 'gift'].includes(e?.type) || id == null) return; const name = String(e.user.name ?? id).slice(0, 24); onEvent({ type: e.type, id: e.id, gift: e.gift, count: e.count, text: String(e.text ?? ''), user: { id: String(id), name, avatar: /^https:/.test(e.user.avatar) ? e.user.avatar : avatar(name) } }); };
     ws.onclose = () => { setTimeout(open, wait); wait = Math.min(15000, wait * 2); }; }; open();
 }

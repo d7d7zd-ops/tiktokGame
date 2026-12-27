@@ -195,6 +195,19 @@ const wheel = k => { for (const z of [-1.25, 1.25]) { k.torus(9, 0.24, '#ff7ba5'
 function rotLast(k, a) { const p = k.parts[k.parts.length - 1], c = Math.cos(a), s = Math.sin(a); for (const arr of [p.p, p.n]) for (let i = 0; i < arr.length; i += 3) { const x = arr[i], y = arr[i + 1]; arr[i] = x * c - y * s; arr[i + 1] = x * s + y * c; } }
 const cabin = k => k.cyl(0.95, 1.05, 0.95, W, 0, -2.1, 0, TINT, 14, 0.2).cyl(0.9, 0.9, 0.85, GL, 0, -1.25, 0, GLASS, 14, 0.02).cyl(1.15, 0.4, 0.65, W, 0, -0.5, 0, TINT, 14, 0.16);
 
+/* ---------- 礼物演出道具（不计分） ---------- */
+const duck = k => k.ball(0.62, '#ffd42e', 0, 0.5, 0, 0, 1, 0.8, 1.25).ball(0.42, '#ffd42e', 0, 1.2, 0.35).box(0.42, 0.16, 0.36, '#ff8a2b', 0, 1.06, 0.78, 0, 0.07).ball(0.07, DARK, -0.2, 1.32, 0.68, 0, 1, 1, 1, 1).ball(0.07, DARK, 0.2, 1.32, 0.68, 0, 1, 1, 1, 1).ball(0.28, '#ffbf14', 0.55, 0.6, -0.05, 0, 0.5, 0.7, 1.2, 1).ball(0.28, '#ffbf14', -0.55, 0.6, -0.05, 0, 0.5, 0.7, 1.2, 1);
+const tyre = k => k.torus(0.55, 0.26, DARK, 0, 0.8, 0).cyl(0.36, 0.36, 0.2, '#f3f1ff', 0, 0.8, -0.1, 0, 14, 0.05, Math.PI / 2);
+const pot = k => { k.cyl(0.42, 0.6, 0.8, '#e8744f').cyl(0.66, 0.66, 0.2, '#ff8a63', 0, 0.75).ball(0.5, '#4fbf62', 0, 1.3, 0); for (let i = 0; i < 5; i++) { const a = i * 1.257; k.ball(0.16, '#ff7ba5', Math.cos(a) * 0.36, 1.6, Math.sin(a) * 0.36, 0, 1, 1, 1, 1); } };
+// 平放的巨型甜甜圈，单位半径
+const donut = k => { k.torus(0.66, 0.34, '#e9a45c', 0, 0.32, 0, 0, Math.PI / 2, 0, 40).torus(0.66, 0.325, '#ff86b5', 0, 0.4, 0, 0, Math.PI / 2, 0, 40); const cs = ['#fff', '#ffe15a', '#6fd6ff', '#8cf0a0']; for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.66 + Math.sin(i * 5) * 0.17; k.box(0.05, 0.05, 0.14, cs[i % 4], Math.cos(a) * r, 0.69, Math.sin(a) * r, 0, 0.02, 0, i * 1.9); } };
+const chef = k => { k.cyl(0.36, 0.38, 0.34, W, 0, 0, 0, 0, 20, 0.06); for (let i = 0; i < 6; i++) k.ball(0.23, '#fffdf6', Math.cos(i * 1.047) * 0.25, 0.46, Math.sin(i * 1.047) * 0.25); k.ball(0.3, W, 0, 0.56, 0).torus(0.38, 0.04, '#ff5a6e', 0, 0.12, 0, 0, Math.PI / 2, 0, 24); };
+const lid = k => k.cyl(0.47, 0.4, 0.2, '#2a8f70').ball(0.12, '#2a8f70', 0, 0.25);
+// 披萨街区：六分之一扇形（半径 1，尖端在原点，朝 +z）
+const slice = k => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(4.8, 8.31); s.absarc(0, 0, 9.6, Math.PI / 2 - 0.523, Math.PI / 2 + 0.523); const g = new THREE.ExtrudeGeometry(s, { depth: 0.9, bevelEnabled: false, curveSegments: 10 }); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI); k.add(g, '#ffd98f', 0, -0.9, 0); for (const [x, z, r] of [[0, 2.6, 0.5], [-1.6, 5, 0.6], [1.7, 4.8, 0.55], [0.6, 8, 0.6], [-2.6, 7.9, 0.45]]) k.cyl(r, r, 0.08, '#ff7a5c', x, 0, z, 0, 14, 0.03); k.box(0.9, 0.05, 8, '#8287b0', 0, 0, 5.2, 0, 0); for (let i = 0; i < 6; i++) k.box(0.12, 0.06, 0.6, '#ffd86b', 0, 0.01, 2 + i * 1.25, 0, 0); };
+const crust = k => { for (let i = -3; i <= 3; i++) { const a = i * 0.155; k.ball(0.95, '#e8a258', Math.sin(a) * 9.5, -0.2, Math.cos(a) * 9.5, 0, 1, 0.85, 0.9); } };
+const base = k => k.cyl(1, 1, 0.08, '#f6ead8', 0, 0, 0, 0, 40, 0.03).cyl(0.82, 0.82, 0.1, '#e3d3c4', 0, 0, 0, 0, 40, 0.03);
+
 /* ---------- 装饰（不可吞） ---------- */
 const boat = k => { k.box(2.4, 1.2, 6, W, 0, -0.3, 0, TINT, 0.55).box(2, 0.2, 5, '#e59a5c', 0, 0.8, 0, 0, 0.08).cyl(0.12, 0.1, 7.5, TRUNK, 0, 0.8, 0.3); const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(3, 0); s.quadraticCurveTo(1.8, 3, 0, 6); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: 0.12, bevelEnabled: false }); k.add(g, W, 0.05, 1.8, 0.1, 0, 0, Math.PI / 2).add(g.clone().scale(0.6, 0.75, 1), '#ff8a7a', -0.05, 1.8, 0.7, TINT, 0, -Math.PI / 2); };
 const cloud = k => k.ball(4, W, 0, 0, 0, 0, 1.2, 0.7, 1, 3).ball(3, W, 4.2, -0.5, 0.5, 0, 1.2, 0.7, 1, 3).ball(2.8, W, -4.2, -0.5, 0, 0, 1.2, 0.7, 1, 3).ball(2.6, W, 1.4, 1.7, -0.6, 0, 1, 0.8, 1, 3);
@@ -219,6 +232,7 @@ export const TYPES = {
   clock: { f: clock, r: 4, h: 26, pts: 120 }, aptA: { f: aptA, r: 6.4, h: 21, pts: 160, tints: WALL }, aptB: { f: aptB, r: 6.2, h: 17.5, pts: 150, tints: WALL },
   ferris: { f: ferris, r: 6.8, h: 22, pts: 260 }, wheel: { f: wheel, r: 9, h: 10, pts: 0 }, cabin: { f: cabin, r: 1, h: 2, pts: 0, tints: WALL },
   towerA: { f: towerA, r: 7.6, h: 43, pts: 300, tints: ['#ff9584', '#8fcaff', '#ffcb66', '#fff0d9'] }, towerB: { f: towerB, r: 7.4, h: 39, pts: 280, tints: ['#fff', '#ffb5cb', '#86d8cc'] }, towerC: { f: towerC, r: 7.6, h: 28, pts: 260, tints: ['#b3a5f5', '#86d8cc', '#ffac6b', '#ffb5cb'] },
+  duck: { f: duck, r: 0.8, h: 1.7, pts: 0 }, tyre: { f: tyre, r: 0.8, h: 1.6, pts: 0 }, pot: { f: pot, r: 0.6, h: 1.8, pts: 0 }, donut: { f: donut, r: 1, h: 0.8, pts: 0 }, chef: { f: chef, r: 0.4, h: 1, pts: 0 }, lid: { f: lid, r: 0.5, h: 0.4, pts: 0 }, slice: { f: slice, r: 9, h: 1, pts: 0 }, crust: { f: crust, r: 9, h: 1, pts: 0 }, base: { f: base, r: 1, h: 0.1, pts: 0 },
   boat: { f: boat, r: 3, h: 8, pts: 0, tints: WALL }, cloud: { f: cloud, r: 8, h: 4, pts: 0 }, balloon: { f: balloon, r: 5, h: 17, pts: 0, tints: ['#ff6b5a', '#ffc52e', '#4a9bff'] },
 };
 for (const T of Object.values(TYPES)) if (T.pts > 59) T.pts = Math.round(T.pts * 0.65); // 压住后期膨胀

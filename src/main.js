@@ -11,6 +11,10 @@ import { FX } from './fx.js';
 import { Hud } from './hud.js';
 import { Bots, connect, makeUser } from './live.js';
 import { U } from './toon.js';
+import { Stage } from './stage.js';
+import { Sfx } from './sfx.js';
+import { GIFTS } from './gifts.js';
+import { icon } from './icons.js';
 
 const Q = new URLSearchParams(location.search), low = Q.get('q') === 'low';
 const stage = document.getElementById('stage'), canvas = document.getElementById('gl');
@@ -24,12 +28,18 @@ scene.add(new THREE.HemisphereLight('#cfe6ff', '#d3aede', 1.95));
 const sun = new THREE.DirectionalLight('#ffe2b0', 3.1), SUN = new THREE.Vector3(-0.62, 0.95, 0.42).normalize(); sun.castShadow = true; sun.shadow.mapSize.setScalar(low ? 1536 : 3072); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; sun.shadow.intensity = 0.86; scene.add(sun, sun.target);
 
 const city = new City(scene, 11), fx = new FX(scene), dir = new Director(camera), hud = new Hud(document.getElementById('hud'), Q.get('lang') || 'zh');
+const near = h => { const p = dir.pose; return Math.hypot(h.x - p.x, h.z - p.z) < p.dist * 0.5 && p.dist < 240; };
+const sfx = new Sfx(near); if (Q.get('mute') === '1') sfx.on = false;
 const game = new Game(scene, city, fx, (type, d) => {
+  if (type === 'gift' && d.key !== 'pizza') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, GIFTS[d.key].hold + (d.key === 'tongue' ? Math.min(8, d.n * 0.25) : 0), 4 + GIFTS[d.key].cost / 1000);
+  if (type === 'pizza') dir.want({ type: 'spot', x: d.show.x, z: d.show.z, y: 0, dist: 74, show: d.show }, 12, 5);
+  if (type === 'challenge') dir.want({ type: 'follow', hole: d.ch.h, tag: 'player' }, d.ch.left + 3, d.ch.kind === 'gift' || d.ch.h.user.demo === false ? 4 : 2);
+  if (type === 'chWin' && d.ch.h === dir.focus) dir.shake = 0.7;
   if (type !== 'eat' || d.hole === dir.focus) hud.on(type, d);
   if (type === 'join' || type === 'again') { const demo = d.hole.user.demo !== false; dir.want({ type: 'follow', hole: d.hole, tag: 'fresh', close: true }, 7, demo ? 1 : 3); }
   if (type === 'eat') { hud.pop(d.hole, d.item.pts); if (d.hole === dir.focus && d.item.pts >= 90) dir.shake = Math.min(1, 0.4 + d.item.pts / 320); }
   if (type === 'kill') { if (d.hole === dir.focus || d.victim === dir.focus) dir.shake = 0.8; if (d.victim.score > 60) dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 7, 2); }
-});
+}, { stage: new Stage(scene), sfx: sfx.play, onAir: h => dir.focus === h && dir.k > 0.75, yaw: () => dir.pose.yaw, delay: +(Q.get('delay') || 0) });
 dir.onCut = s => hud.cut(s); hud.cut(dir.shot);
 const bots = Q.get('bots') === '0' ? null : new Bots(game, +(Q.get('bots') || 18));
 if (Q.get('ws')) connect(Q.get('ws'), e => { e.user.demo = false; game.handle(e); });
@@ -56,21 +66,33 @@ function placeSun() {
   const tx = 2 * c.right / sun.shadow.mapSize.x; right.crossVectors(up, SUN).normalize(); lt.crossVectors(SUN, right); foc.set(p.x, 0, p.z); const a = foc.dot(right), b = foc.dot(lt); foc.addScaledVector(right, Math.round(a / tx) * tx - a).addScaledVector(lt, Math.round(b / tx) * tx - b);
   sun.target.position.copy(foc); sun.position.copy(foc).addScaledVector(SUN, d + s * 0.4); sun.target.updateMatrixWorld();
 }
-function step(dt) { bots?.update(dt); game.step(dt, dir.pose.yaw); city.update(dt, game.holes); fx.update(dt); dir.update(dt, game); }
+function step(dt) { bots?.update(dt); game.step(dt, dir.pose.yaw); city.update(dt, game.holes.concat(game.skills.extras())); fx.update(dt); dir.update(dt, game); }
 function draw(dt) {
   placeSun(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); city.sync(frustum);
-  const h = dir.focus; if (h && !h.dead) { foc.set(h.x, 0.5, h.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (h.r * 1.5 + 2.2) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - h.r * 0.6); } else U.uFocus.value.z = 0;
+  const h = dir.focus; if (h && !h.dead) { foc.set(h.x, 0.5, h.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (h.r * 1.5 + 2.2) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - h.r * 0.6); } else if (dir.shot.type === 'spot' && dir.k > 0.5) { foc.set(dir.shot.x, 6, dir.shot.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, 11.5 / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - 4); } else U.uFocus.value.z = 0;
   lens.uniforms.uTilt.value = dir.pose.dist > 250 ? 0.55 : 1; hud.update(dt, game, camera, W, H, dir); composer.render(dt);
+}
+{ // 预热礼物道具的模型与着色器，避免首次送礼卡顿
+  const w = ['duck', 'tyre', 'pot', 'donut', 'chef', 'lid', 'lamp', 'cone', 'base', 'slice', 'crust', 'houseA', 'houseB', 'shopDonut', 'shopBurger', 'shopCafe', 'aptB', 'tree', 'pine', 'blossom', 'clock'].map(t => city.prop(t, 0, 0, { y: -400 })); draw(0); w.forEach(p => city.drop(p)); city.props = [];
 }
 const clock = new THREE.Clock(); let auto = Q.get('manual') !== '1';
 renderer.setAnimationLoop(() => { const dt = Math.min(0.05, clock.getDelta()); if (auto) { step(dt); draw(dt); } });
 document.getElementById('load')?.remove();
 
 // 舞台外的调试面板（不会进入 9:16 画面）
-const form = document.getElementById('sim'); let k = 1;
-form.addEventListener('submit', e => { e.preventDefault(); const n = form.elements.who.value.trim() || '观众' + k++, u = makeUser(n); u.demo = false; game.handle({ type: 'chat', user: u, text: form.elements.say.value }); });
+const $ = id => document.getElementById(id), form = $('sim'), me = () => { const u = makeUser(form.elements.who.value.trim() || '小测试'); u.demo = false; return u; };
+const chat = (text, u = me()) => game.handle({ type: 'chat', user: u, text }); let guest = 1;
+form.addEventListener('submit', e => { e.preventDefault(); chat(form.elements.say.value); });
+for (const c of ['加入', '找我', '吃灯', '吃车', '吃泉', '爆吸', '走左', '走右', '分一口']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => chat(c); $('cmds').append(b); }
+for (const k in GIFTS) { const b = document.createElement('button'), i = document.createElement('img'), s = document.createElement('span'); i.src = icon(k); i.alt = ''; s.textContent = GIFTS[k].zh; b.title = `${GIFTS[k].gift} · ${GIFTS[k].cost} 钻`; b.append(i, s); b.onclick = () => { const u = me(); if (!game.find(u.id)) chat('加入', u); game.handle({ type: 'gift', user: u, gift: k, count: +$('combo').value }); }; $('gifts').append(b); }
+// 换一位观众来帮当前挑战 / 分一口 / 投票
+$('guest').onclick = () => { const u = makeUser('热心路人' + guest++), c = game.skills.open.filter(c => c.phase === 'in' || c.phase === 'wait').sort((a, b) => (b.h === dir.focus) - (a.h === dir.focus))[0]; if (c) chat('帮' + c.no, u); else if (game.skills.shows.length) chat('分一口', u); else chat(Math.random() < 0.5 ? '走左' : '走右', u); };
+$('scene').onclick = () => { // 摆好“喷泉差一口”的演示现场
+  const u = me(), h = game.find(u.id) || game.join(u); if (!h) return; const f = city.items.filter(i => i.type === 'fountain' && i.state === 0).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; if (!f || h.sk?.ch) return; h.score = 131; h.tr = f.r * 1.06 / 1.16; h.x = f.x - 9; h.z = f.z + 3; h.pref = 'fountain'; dir.cut({ type: 'follow', hole: h, tag: 'player', pr: 4 }, 14); game.handle({ type: 'gift', user: u, gift: 'gulp', count: 1 }); };
+if (bots) { $('helpers').onchange = e => { bots.helpers = e.target.checked; }; $('spend').onchange = e => { bots.spend = e.target.checked; }; }
+$('snd').checked = sfx.on; $('snd').onchange = e => { sfx.on = e.target.checked; };
 document.getElementById('next').onclick = () => { dir.shot.until = 0; };
 document.getElementById('wide').onclick = () => dir.cut({ type: 'wide' }, 9);
 document.getElementById('safe').onchange = e => stage.classList.toggle('safe', e.target.checked);
 if (Q.get('live') === '1') document.body.classList.add('live');
-if (Q.get('manual') === '1') window.__g = { game, city, dir, step, draw, renderer, scene };
+if (Q.get('manual') === '1') window.__g = { game, city, dir, bots, makeUser, step, draw, renderer, scene };
