@@ -2,6 +2,7 @@
 // 1) 正式直播：?ws=ws://127.0.0.1:8765 ，由开播端的弹幕中转程序推送上述 JSON
 // 2) 演示：模拟观众（?bots=0 关闭）
 const NAMES = ['Mia_07', '奶茶不加糖', 'jake.w', '小熊软糖', 'Luna🌙', '阿泽今天早睡', 'Sofia', 'tommy_eats', '草莓暴击', 'Kai', '周末不上班', 'nana.xo', 'BigBen', '一颗柠檬', 'Leo_the_2nd', '猫猫头', 'Ruby', '打工人小陈', 'oscar99', '芝士就是力量', 'Hana', '西瓜味的夏天', 'zoe.zip', '迷路的鲸鱼', 'Marco', '不吃香菜', 'ivy_lee', '晚风', 'Theo', '蛋黄酥'];
+for (const a of ['快乐', '佛系', '隔壁', '在逃', '熬夜']) for (const b of ['土豆', '小王', '企鹅', '奶糖', '大叔', '柚子', '同学', '饭团', '小羊', '番茄', '可乐', '月亮', '仙人掌', '年糕', '海豹', '小李', '面包', '橘子']) NAMES.push(a + b);
 const SKIN = ['#ffd9b3', '#f6c096', '#d99a6c', '#a86b45'], HAIR = ['#4a2f3a', '#8a4b2d', '#f0b03c', '#2b2f55', '#e0607a'], BG = ['#ffb3c8', '#a5dcff', '#c9f0a8', '#ffe08a', '#cdbbff', '#ffc49a'];
 // 占位头像；真实观众用平台头像 URL
 export function avatar(seed) {
@@ -15,7 +16,7 @@ export class Bots {
   constructor(game, size) { this.g = game; this.size = size; this.t = 0; this.helpers = true; this.spend = false; this.gt = 6; this.plan = []; this.names = NAMES.slice().sort(() => Math.random() - 0.5); }
   come() { const u = this.names.find(x => !this.g.holes.some(h => h.user.id === x) && !this.g.crew.of(x)); if (!u) return; this.names.push(this.names.splice(this.names.indexOf(u), 1)[0]); this.g.handle({ type: 'chat', user: makeUser(u), text: '加入' }); }
   // 准备阶段：陆续进场，顺手点赞和冲撞
-  warm(dt) { this.plan = []; if ((this.t -= dt) < 0) { this.t = 0.4 + Math.random() * 0.8; if (this.g.alive().length < this.size) this.come(); } if (this.helpers && (this.lt = (this.lt ?? 2) - dt) < 0) { this.lt = 0.4 + Math.random() * 0.6; const l = this.g.alive(), h = l[Math.random() * l.length | 0]; if (h && h.user.demo !== false) this.g.handle(Math.random() < 0.5 ? { type: 'chat', user: h.user, text: '冲' } : { type: 'like', user: h.user, count: 2 + Math.random() * 9 | 0 }); } }
+  warm(dt) { this.plan = []; if ((this.t -= dt) < 0) { this.t = (0.4 + Math.random() * 0.8) * Math.min(1, 14 / this.size); if (this.g.alive().length < this.size) this.come(); } if (this.helpers && (this.lt = (this.lt ?? 2) - dt) < 0) { this.lt = 0.4 + Math.random() * 0.6; const l = this.g.alive(), h = l[Math.random() * l.length | 0]; if (h && h.user.demo !== false) this.g.handle(Math.random() < 0.5 ? { type: 'chat', user: h.user, text: '冲' } : { type: 'like', user: h.user, count: 2 + Math.random() * 9 | 0 }); } }
   update(dt) { // 人少补得快，满员后偶尔来一个
     if (this.g.phase === 'rest') { this.plan = []; return; } if (this.g.phase === 'ready') return this.warm(dt); const S = this.g.skills, say = (n, text) => this.g.handle({ type: 'chat', user: makeUser(n), text }), any = () => this.names[Math.random() * this.names.length | 0];
     if (this.helpers) { // 模拟观众帮忙、蹦迪、推翻、点赞、关注
@@ -27,7 +28,7 @@ export class Bots {
     }
     for (const p of this.plan) { p.t -= dt; if (p.t <= 0) p.f(); } this.plan = this.plan.filter(p => p.t > 0);
     if (this.spend && (this.gt -= dt) < 0) { this.gt = 5 + Math.random() * 6; const l = this.g.alive().filter(h => h.user.demo !== false), k = ['tongue', 'tongue', 'tongue', 'dash', 'dash', 'twin', 'twin', 'gulp', 'boom', 'party', 'super']; if (l.length) this.g.handle({ type: 'gift', user: l[Math.random() * l.length | 0].user, gift: k[Math.random() * k.length | 0], count: 1 }); }
-    this.t -= dt; if (this.t > 0) return; const n = this.g.alive().length; this.t = n < this.size * 0.6 ? 0.35 : 2.5 + Math.random() * 3; if (n >= this.size) return;
+    this.t -= dt; if (this.t > 0) return; const n = this.g.alive().length; this.t = n < this.size * 0.6 ? Math.min(0.35, 9 / this.size) : 2.5 + Math.random() * 3; if (n >= this.size) return;
     this.come();
   }
 }

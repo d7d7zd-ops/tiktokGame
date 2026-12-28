@@ -44,6 +44,7 @@ const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'chWin' && d.ch.h === dir.focus) dir.shake = 0.7;
   if (type !== 'eat' || d.hole === dir.focus) hud.on(type, d);
   if (type === 'zone') { sfx.play('alarm'); if (d.type === 'shrink') dir.want({ type: 'spot', ...game.loot.scene(d.i) }, 4.2, 3.6); }
+  if (type === 'supply') { sfx.play('gift'); dir.want({ type: 'spot', ...game.loot.scene(d.i) }, 3.2, 2.4); }
   if (type === 'hen') { dir.want({ type: 'track', obj: d.obj }, 6.5, 3.8); entry.add({ user: d.user || { id: 'hen', name: hud.L.all, avatar: '' }, color: '#ffc52e' }, 'hen', 1, true); }
   if (type === 'follow') entry.add(d.hole || { user: d.user, color: '#ffc52e' }, 'duck', 1, true);
   if (type === 'find' && !d.here) dir.want({ type: 'follow', hole: d.hole, tag: 'found', close: true }, TUNE.FIND.hold, 3.4);
@@ -60,7 +61,7 @@ hud.onGulp = (h, key) => { if (key === 'thumb') { h.sq.x = 1.12; h.sq.z = 0.9; f
 hud.onTick = () => sfx.play('tick'); dir.onCut = s => hud.cut(s); hud.cut(dir.shot);
 const host = c => c === 'start' ? game.lobby.start() : c === 'more' ? game.lobby.wait() : false; // 主播控制：开始 / 再等 15 秒
 addEventListener('keydown', e => { if (e.repeat || /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName) || game.phase !== 'ready') return; if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); host('start'); } else if (e.key === '+' || e.key === '=') host('more'); });
-const bots = Q.get('bots') === '0' ? null : new Bots(game, +(Q.get('bots') || 18));
+const bots = Q.get('bots') === '0' ? null : new Bots(game, +(Q.get('bots') || 50));
 if (Q.get('ws')) connect(Q.get('ws'), e => { if (e.type === 'host') return host(e.cmd); e.user.demo = false; game.handle(e); });
 
 // 后期：MSAA → 辉光 → 色调 → 移轴虚化与暗角
@@ -90,7 +91,7 @@ function placeSun() {
   const tx = 2 * c.right / sun.shadow.mapSize.x; right.crossVectors(up, SUN).normalize(); lt.crossVectors(SUN, right); foc.set(p.x, 0, p.z); const a = foc.dot(right), b = foc.dot(lt); foc.addScaledVector(right, Math.round(a / tx) * tx - a).addScaledVector(lt, Math.round(b / tx) * tx - b);
   sun.target.position.copy(foc); sun.position.copy(foc).addScaledVector(SUN, d + s * 0.4); sun.target.updateMatrixWorld();
 }
-function step(dt) { bots?.update(dt); game.step(dt, dir.pose.yaw); city.update(dt, game.holes.concat(game.skills.extras())); fx.update(dt); dir.update(dt, game); entry.step(dt); }
+function step(dt) { bots?.update(dt); game.view = dir.pose.dist; game.step(dt, dir.pose.yaw); city.update(dt, game.holes.concat(game.skills.extras())); fx.update(dt); dir.update(dt, game); entry.step(dt); }
 function draw(dt) {
   placeSun(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); city.sync(frustum);
   const h = dir.focus, hl = lens.uniforms.uHole.value; hl.w = lens.uniforms.uNight.value = 0; if (h && !h.dead) { foc.set(h.x, 0.5, h.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (h.twins?.length ? h.r * 2.9 + 4 : h.r * 1.5 + 2.2) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - h.r * 0.6); lens.uniforms.uNight.value = h.party ? (h.party.night || 0) * Math.min(1, dir.k) : 0; if (h.lens || h.party) hl.set(foc.x * 0.5 + 0.5, foc.y * 0.5 + 0.5, Math.max(h.r, 3) * 1.08 / (z * Math.tan(camera.fov * Math.PI / 360)) * 0.5, h.lens * (dir.k < 1 ? dir.k : 1)); } else if (dir.shot.obj || dir.shot.type === 'spot') { const o = dir.shot.obj || dir.shot; foc.set(o.x, 4, o.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (dir.shot.obj ? 11 : 19) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - 5); } else U.uFocus.value.z = 0;
@@ -115,7 +116,7 @@ for (const k in GIFTS) { const b = document.createElement('button'), i = documen
 $('guest').onclick = () => { const u = makeUser('热心路人' + guest++); if (game.skills.kings().length) chat('推翻', u); else chat('嗨', u); };
 $('scene').onclick = () => { // 摆好“喷泉差一口”的演示现场
   const u = me(), h = game.find(u.id) || game.join(u); if (!h) return; const f = city.items.filter(i => i.type === 'fountain' && i.state === 0).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; if (!f || h.sk?.ch) return; h.score = 131; h.tr = f.r * 1.06 / 1.16; h.x = f.x - 9; h.z = f.z + 3; h.pref = 'fountain'; dir.cut({ type: 'follow', hole: h, tag: 'player', pr: 4 }, 14); game.handle({ type: 'gift', user: u, gift: 'gulp', count: 1 }); };
-if (bots) { $('helpers').onchange = e => { bots.helpers = e.target.checked; }; $('spend').onchange = e => { bots.spend = e.target.checked; }; }
+if (bots) { $('crowd').value = String(bots.size); $('crowd').onchange = e => { bots.size = +e.target.value; }; $('helpers').onchange = e => { bots.helpers = e.target.checked; }; $('spend').onchange = e => { bots.spend = e.target.checked; }; }
 $('hgo').onclick = () => host('start'); $('hmore').onclick = () => host('more');
 $('snd').checked = sfx.on; $('snd').onchange = e => { sfx.on = e.target.checked; };
 $('like').onclick = () => game.handle({ type: 'like', user: me(), count: 15 }); $('allike').onclick = () => { for (let i = 0; i < 4; i++) game.handle({ type: 'like', user: makeUser('热心路人' + i), count: 50 }); }; $('fol').onclick = () => { const u = me(); game.fans.followers.delete(u.id); game.handle({ type: 'follow', user: u }); };

@@ -60,12 +60,12 @@ export class Hole {
     this.floor = M(G.disc, new THREE.ShaderMaterial({ uniforms: uni, vertexShader: throatVS, fragmentShader: floorFS }));
     this.lipMat = new THREE.MeshStandardMaterial({ color, roughness: 0.28, emissive: color, emissiveIntensity: 0.16 });
     this.lip = M(G.lip, this.lipMat); this.lip.castShadow = this.lip.receiveShadow = true;
-    this.face = new THREE.Group(); g.add(this.face); this.eyes = [];
+    this.face = new THREE.Group(); g.add(this.face); this.eyes = []; this.fine = [];
     for (const s of [-1, 1]) {
       const e = new THREE.Group(); e.position.set(s * 0.36, 0.25, -1.02); this.face.add(e); const b = M(G.ball, white, e); b.scale.setScalar(0.27); b.castShadow = true;
       const pu = new THREE.Group(); e.add(pu); const pp = M(G.ball, black, pu); pp.scale.set(0.155, 0.155, 0.08); pp.position.z = 0.215; const sh = M(G.ball, shine, pu); sh.scale.setScalar(0.048); sh.position.set(-0.05, 0.06, 0.285); const s2 = M(G.ball, shine, pu); s2.scale.setScalar(0.024); s2.position.set(0.055, -0.05, 0.285);
-      const lid = M(G.lid, this.lipMat, e); lid.scale.setScalar(0.27); lid.castShadow = true; this.eyes.push({ e, pu, lid });
-      const t = M(G.tooth, white, this.face); t.scale.set(0.21, 0.24, 0.16); t.position.set(s * 0.115, -0.13, -0.92); t.rotation.x = 0.12;
+      const lid = M(G.lid, this.lipMat, e); lid.scale.setScalar(0.27); lid.castShadow = true; this.eyes.push({ e, pu, lid, b }); this.fine.push(sh, s2);
+      const t = M(G.tooth, white, this.face); t.scale.set(0.21, 0.24, 0.16); t.position.set(s * 0.115, -0.13, -0.92); t.rotation.x = 0.12; this.fine.push(t);
     }
     const st = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? 0.45 : 1; st[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q); } G.star ||= new THREE.ExtrudeGeometry(st, { depth: 0.3, bevelEnabled: true, bevelSize: 0.12, bevelThickness: 0.1, bevelSegments: 2 });
     for (const o of this.eyes) { o.star = M(G.star, gold, o.e); o.star.scale.setScalar(0.17); o.star.position.z = 0.22; o.star.visible = false; o.heart = M(STAGE_GEO.heart, pink, o.e); o.heart.scale.setScalar(0.17); o.heart.position.z = 0.2; o.heart.visible = false; }
@@ -85,8 +85,10 @@ export class Hole {
   static radius(score) { return 1.5 * Math.pow(1 + score / 14, 0.37); }
   gain(p) { this.score += p; this.tr = Math.min(MAX, Hole.radius(this.score)); this.chomp = Math.min(1, this.chomp + 0.25 + p / 120); }
   // yaw：镜头方位角，脸始终朝向观众
-  update(dt, yaw, leader, t) {
-    this.born += dt; const pop = this.dead ? 0 : (0.45 + 0.55 * this.hp) * (this.giant || Math.min(Math.max(BIG, this.tr), this.tr * this.boost)); this.r += (pop - this.r) * (1 - Math.exp(-dt * (this.dead ? 5 : 4))); this.chomp = Math.max(0, this.chomp - dt * 2.6);
+  // lite：镜头里很小时省掉高光、牙齿和眼睛的投影
+  update(dt, yaw, leader, t, lite = false) {
+    if (lite !== this.lite) { this.lite = lite; for (const m of this.fine) m.visible = !lite; for (const o of this.eyes) o.b.castShadow = o.lid.castShadow = !lite; }
+    this.born += dt; const pop = this.dead ? 0 : (0.45 + 0.55 * this.hp) * (this.fit || 1) * (this.giant || Math.min(Math.max(BIG, this.tr), this.tr * this.boost)); this.r += (pop - this.r) * (1 - Math.exp(-dt * (this.dead ? 5 : 4))); this.chomp = Math.max(0, this.chomp - dt * 2.6);
     const g = this.group, q = Math.sin(this.chomp * 9) * this.chomp * 0.09; for (const a of ['x', 'z']) this.sq[a] += (this.sqT[a] - this.sq[a]) * (1 - Math.exp(-dt * 11)); g.position.set(this.x, this.y + 0.02 - this.sink, this.z); g.scale.set(this.r * this.sq.x, this.r, this.r * this.sq.z); this.flash = Math.max(0, this.flash - dt); this.lipMat.emissiveIntensity = 0.16 + (this.flash > 0 ? 0.55 + 0.35 * Math.sin(t * 16) : 0); this.dyeLip(t); this.ring = Math.max(0, this.ring - dt); this.stripes.visible = this.ring > 0;
     this.mask.position.y = 0.12 / Math.max(this.r, 0.1); const D = 1.75; this.wall.scale.y = D; this.floor.position.y = -D; this.floor.scale.setScalar(0.81);
     this.lip.scale.set(1 + q * 0.5, 1 + q * 4 + Math.sin(t * 3 + this.id) * 0.06 + this.fat + (this.ring > 0 ? 0.7 : 0), 1 + q * 0.5);
