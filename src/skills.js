@@ -14,13 +14,11 @@ const VEH = new Set(CATS.car);
 export class Skills {
   constructor(game, opt) {
     this.g = game; this.city = game.city; this.fx = game.fx; this.stage = opt.stage; this.sfx = opt.sfx || (() => { }); this.onAir = opt.onAir || (() => true); this.hold = opt.hold || (() => false); this.yaw = opt.yaw || (() => 0.6);
-    this.win = Math.max(T.WINDOW, (opt.delay || 0) + 3);
     this.pend = new Map(); this.streaks = new Map(); this.seen = new Set(); this.users = new Map(); this.cd = new Map(); this.open = []; this.no = 0; this.t = 0; this.finds = []; this.findAt = 0; this.watch = opt.watch || (() => false); this.busyCam = opt.busyCam || (() => false);
   }
   emit(k, d) { this.g.emit(k, d); }
-  dur(k) { return k === 'gulp' ? this.win + 3 + BUFFS.gulp.T : GIFTS[k].dur; }
+  dur(k) { return k === 'gulp' ? T.CHEW.time[1] + 4 + BUFFS.gulp.T : GIFTS[k].dur; }
   touchUser(id) { this.users.set(id, this.t); }
-  solo() { let n = 0; for (const t of this.users.values()) if (this.t - t <= T.SOLO) n++; return n <= 1; }
   // 冷却检查：可用则占用并返回 0，否则返回剩余秒数
   cool(id, k, s) { const key = k + '|' + id, r = (this.cd.get(key) ?? -1) - this.t; if (r > 0) return Math.ceil(r); this.cd.set(key, this.t + s); return 0; }
   say(user, key, ...args) { this.emit('say', { user, key, args }); }
@@ -52,11 +50,10 @@ export class Skills {
     const e = s.q.find(e => e.key === key); if (e) e.n += n; else s.q.push({ key, n, at: this.t + wait });
   }
   command(user, c) {
-    if (c.cmd === 'help') return this.help(user, c.n); if (c.cmd === 'hype') return this.hype(user); if (c.cmd === 'coup') return this.coup(user);
+    if (c.cmd === 'hype') return this.hype(user); if (c.cmd === 'coup') return this.coup(user);
     const mate = this.g.crew.of(user.id), h = this.g.find(user.id) || mate?.h; if (!h) return this.say(user, 'needJoin'); if (c.cmd === 'rush') return this.rushCmd(user, h, mate); if (this.g.phase !== 'play') return;
     if (c.cmd === 'find') return this.findMe(user, h); if (mate) return this.say(user, 'crewed', h.user.name);
     if (c.cmd === 'eat') return this.lock(h, c.cat);
-    if (c.cmd === 'burst') return this.burst(h);
   }
 
   // 冲：被吸就逃，在圈外就回圈，有小黑洞就追，否则冲向最值的一堆；小弟发「冲」替主人拽一件东西过来
@@ -114,51 +111,35 @@ export class Skills {
   /* ---------- 免费指令 ---------- */
   lock(h, cat) {
     let ok = null, od = 90, big = null, bd = 90; for (const [it, d] of this.near(h, 90)) { if (!CATS[cat].includes(it.type)) continue; if (this.edible(h, it)) { if (d < od) { od = d; ok = it; } } else if (d < bd) { bd = d; big = it; } }
-    h.pref = cat; const free = big && this.edible(h, big, T.FREE) && !this.peek(h.user.id, 'open');
+    h.pref = cat; const free = big && this.edible(h, big, T.CHEW.max) && !this.peek(h.user.id, 'open');
     const it = ok || (free ? big : null); if (it) { h.lock = { it, until: this.t + T.LOCK }; h.think = 0; h.flash = 0.8; this.stage.route([[h.x, h.z], [it.x, it.z]], h.color, 2.2); return this.say(h.user, 'lock', it.type); }
     this.say(h.user, big ? 'tooBig' : 'noTarget', cat);
   }
   peek(id, k) { return (this.cd.get(k + '|' + id) ?? -1) > this.t; }
-  lockOf(h) { const l = h.lock; if (!l) return null; if (this.t > l.until || l.it.state !== IDLE || !(this.edible(h, l.it, T.FREE))) { h.lock = null; return null; } return l.it; }
-  burst(h) {
-    const c = this.S(h).ch; if (c && c.phase !== 'ok' && c.phase !== 'fail') { if (c.self) return this.say(h.user, 'selfUsed', c.no); c.self = true; this.assist(c, h.user, h.color, true); return; }
-    const w = this.cool(h.user.id, 'burst', T.BURST_CD); if (w) return this.say(h.user, 'cool', w);
-    const R = T.suck(h.r) * 1.5, l = this.lockOf(h); let best = null, bs = -1; for (const [it, d] of this.near(h, R)) if (this.edible(h, it)) { const s = (it === l ? 1e4 : 0) + it.pts * 4 - d; if (s > bs) { bs = s; best = it; } }
-    // 贴着能挑战的大件时，这一口算作自助
-    if (best !== l || !l) for (const [it, d] of this.near(h, 2.5)) if (d < h.r + it.r + 2.5 && this.canOpen(h, it) && (it === l || !best)) { const ch = this.start(h, it, 'free'); ch.self = true; return this.assist(ch, h.user, h.color, true); }
-    this.stage.wave(h, R, h.r, 0.5, h.color); this.sfx('inhale', h); h.chomp = 1; if (best) this.pull(h, best, 0.45); else this.say(h.user, 'noTarget', 'any');
-  }
+  lockOf(h) { const l = h.lock; if (!l) return null; if (this.t > l.until || l.it.state !== IDLE || !(this.edible(h, l.it, T.CHEW.max))) { h.lock = null; return null; } return l.it; }
   // 预留 → 飞向洞口 → 落口结算
   pull(h, it, T0, lift = 1.2) { this.city.hold(it); const x = it.x, z = it.z, y0 = it.lift || 0, s = this.S(h); let t = 0; const job = { it, step: dt => { t += dt; const u = Math.min(1, t / T0), e = u * u; it.x = x + (h.x - x) * e * 0.9; it.z = z + (h.z - z) * e * 0.9; it.lift = y0 * (1 - e) + Math.sin(u * 3.14) * lift; const a = Math.atan2(z - h.z, x - h.x); it.tiltX = -Math.sin(a) * u * 0.8; it.tiltZ = Math.cos(a) * u * 0.8; it.dirty = true; if (u >= 1) { it.lift = 0; this.g.swallow(h, it, h.combo ?? 1); return true; } } }; (s.jobs ||= []).push(job); return job; }
 
-  /* ---------- 挑战：差一口 / 蛇吞象 ---------- */
-  canOpen(h, it) { return !h.armor && !it.linked && it.pts >= T.FREE_MIN_PTS && it.state === IDLE && it.r * NEED > h.r && it.r * NEED <= h.r * T.FREE && !this.S(h).ch && !h.ctl && !h.stuck && !this.peek(h.user.id, 'open') && this.g.time > this.win + 1; }
-  contact(h, it) { if (!this.canOpen(h, it)) return false; if (this.open.filter(c => c.kind === 'free').length >= T.FREE_MAX && h.lock?.it !== it) return false; if (hyp(it.x - h.x, it.z - h.z) > h.r * 0.75 + it.r * 0.3) return false; this.start(h, it, 'free'); return true; }
+  /* ---------- 硬吞大件 / 蛇吞象 ---------- */
+  canOpen(h, it) { return !h.armor && !it.linked && it.pts >= T.FREE_MIN_PTS && it.state === IDLE && it.r * NEED > h.r && it.r * NEED <= h.r * T.CHEW.max && !this.S(h).ch && !h.ctl && !h.stuck && !this.peek(h.user.id, 'open') && this.g.time > T.CHEW.time[1] + 2; }
+  contact(h, it) { if (!this.canOpen(h, it)) return false; if (this.open.filter(c => c.kind === 'free').length >= T.CHEW.open && h.lock?.it !== it) return false; if (hyp(it.x - h.x, it.z - h.z) > h.r * 0.75 + it.r * 0.3) return false; this.start(h, it, 'free'); return true; }
+  odds(h, it) { const C = T.CHEW, u = clamp((it.r * NEED / h.r - 1) / (C.max - 1), 0, 1); return Math.min(0.95, C.odds[0] + (C.odds[1] - C.odds[0]) * u + (h.miss || 0) * C.pity); }
+  // 结果在开始时就定好；礼物必定成功
   start(h, it, kind) {
-    const solo = kind === 'free' && this.solo(); if (kind === 'free') this.cool(h.user.id, 'open', T.OPEN_CD); do { this.no = this.no % 99 + 1; } while (this.open.some(c => c.no === this.no));
-    const c = { no: this.no, h, it, kind, need: solo ? 1 : 2, got: kind === 'gift' ? 1 : 0, by: new Set(), names: [], self: false, t: 0, left: this.win, phase: 'in', x0: it.x, z0: it.z };
+    const C = T.CHEW, gift = kind === 'gift', p = gift ? 1 : this.odds(h, it); if (!gift) this.cool(h.user.id, 'open', C.cd); const T0 = C.time[0] + Math.random() * (C.time[1] - C.time[0]), c = { no: ++this.no, h, it, kind, p, win: Math.random() < p, t: 0, T: T0, phase: 'in', x0: it.x, z0: it.z };
     if (!it.prop) this.city.hold(it); this.S(h).ch = c; this.open.push(c); h.stuck = true; h.lock = null; h.mood = 'cross'; this.sfx('inhale', h); this.emit('challenge', { ch: c }); if (it.prop) it.label = 'prop'; return c;
-  }
-  help(user, n) {
-    const c = this.open.find(c => c.no === n && (c.phase === 'in' || c.phase === 'wait')); if (!c) return this.say(user, 'noCh', n); if (c.h.user.id === user.id) return this.say(user, 'noSelf', n); if (c.by.has(user.id)) return this.say(user, 'dup', n);
-    c.by.add(user.id); c.names.push(user); const o = this.g.find(user.id); if (o) o.assists++; this.assist(c, user, o?.color || '#ffffff', false, o); this.emit('assist', { ch: c, user, color: o?.color || '#ffffff' });
-  }
-  assist(c, user, color, self, from) {
-    c.got++; this.sfx('click'); const h = c.h, i = c.got; const a = from ? Math.atan2(from.z - h.z, from.x - h.x) : self ? 1.2 : 2.4 + i * 1.9;
-    const b = this.stage.beam(color); b.life = 1.3; b.fn = (u, dt, o) => { const R = h.r * 1.2 + 7 * (1 - out(u) * 0.35), y = 1 + h.r * 0.5; o.userData.set([h.x + Math.cos(a) * R, y, h.z + Math.sin(a) * R], [c.it.x + Math.cos(a) * c.it.r * 0.7, 1 + Math.sin(u * 20) * 0.1, c.it.z + Math.sin(a) * c.it.r * 0.7], h.r * 0.05 + 0.08); c.beam = [h.x + Math.cos(a) * R, y, h.z + Math.sin(a) * R]; }; b.fn(0, 0, b.obj); if (!self) c.helper = { user, until: this.t + 1.3 };
-    if (c.got >= c.need && c.phase !== 'ok') c.won = true;
   }
   stepCh(c, dt) {
     const { h, it } = c; c.t += dt; const fit = clamp(it.r * 1.04 / h.r, 1, 1.65), fount = it.type === 'fountain', a = c.t * 5;
     if (c.phase === 'in' || c.phase === 'wait') {
-      if (this.g.time > 0) c.left -= dt; const u = clamp((c.t - 0.35) / 0.75, 0, 1), e = ease(u); h.ctl = { x: 0, z: 0 };
+      const u = clamp((c.t - 0.35) / 0.75, 0, 1), e = ease(u); h.ctl = { x: 0, z: 0 };
       const sink = Math.min(it.h * 0.16, h.r * 0.4), bob = c.phase === 'wait' ? Math.abs(Math.sin(c.t * 2.6)) ** 3 * sink * 0.7 : 0;
       it.x = c.x0 + (h.x - c.x0) * e; it.z = c.z0 + (h.z - c.z0) * e; it.lift = Math.sin(u * 3.14) * (1 + it.r * 0.35); it.drop = sink * e + bob; const tl = Math.sin(u * 3.14) * 0.35 + (c.phase === 'wait' ? Math.sin(a) * 0.035 : 0), d = Math.atan2(c.z0 - h.z, c.x0 - h.x); it.tiltX = -Math.sin(d) * tl; it.tiltZ = Math.cos(d) * tl + (c.phase === 'wait' ? Math.sin(a * 0.7) * 0.03 : 0); it.dirty = true;
       const sq = c.t < 0.35 ? 0.86 : 1 + (fit - 1) * e; h.sqT.x = sq * (1 + Math.sin(a) * 0.02 * e); h.sqT.z = sq * (1 - Math.sin(a) * 0.02 * e); h.fat = c.t < 0.35 ? -0.3 : 0.25 * e;
       if (u >= 1 && c.phase === 'in') { c.phase = 'wait'; c.w = 0; h.mood = 'uneven'; h.chomp = 1; this.sfx('gulp', h); if (fount) c.jets = this.jets(h); }
-      if (c.phase === 'wait') { const p = 0.32 + (it.h > 6 ? 0.2 : 0); h.up = [p + Math.sin(a * 1.3) * 0.09, p + Math.sin(a * 1.3 + 2.4) * 0.09]; if (fount && Math.random() < dt * 14) this.spray(h, it, 1); }
-      if (c.won && c.t > 1.1) { c.phase = 'ok'; c.e = 0; it.lift = 0; h.mood = 'wide'; this.sfx('swallow', h); this.stage.kill(c.jets); this.g.swallow(h, it, h.combo ?? 1); it.spin = 5.2; this.emit('chWin', { ch: c }); }
-      else if (c.left <= 0) { c.phase = 'fail'; c.e = 0; it.lift = 0; h.mood = 'shut'; h.ring = 1.3; this.stage.kill(c.jets); this.sfx('splash', h); c.fx = it.x; c.fz = it.z; c.d0 = it.drop; for (let i = 0; i < 26; i++) this.spray(h, it, 1.8, fount ? null : [1, 0.93, 0.86]); this.emit('chFail', { ch: c }); }
+      if (c.phase === 'wait') { const g = Math.floor(c.t * 2.6); if (g !== c.g) { c.g = g; h.chomp = 1; this.sfx('gulp', h); } const p = 0.32 + (it.h > 6 ? 0.2 : 0); h.up = [p + Math.sin(a * 1.3) * 0.09, p + Math.sin(a * 1.3 + 2.4) * 0.09]; if (fount && Math.random() < dt * 14) this.spray(h, it, 1); }
+      if (c.win && c.t >= c.T) { h.miss = 0; c.phase = 'ok'; c.e = 0; it.lift = 0; h.mood = 'wide'; this.sfx('swallow', h); this.stage.kill(c.jets); this.g.swallow(h, it, h.combo ?? 1); it.spin = 5.2; this.emit('chWin', { ch: c }); }
+      else if (c.t >= c.T) { h.miss = (h.miss || 0) + 1; c.phase = 'fail'; c.e = 0; it.lift = 0; h.mood = 'shut'; h.ring = 1.3; this.stage.kill(c.jets); this.sfx('splash', h); c.fx = it.x; c.fz = it.z; c.d0 = it.drop; for (let i = 0; i < 26; i++) this.spray(h, it, 1.8, fount ? null : [1, 0.93, 0.86]); this.emit('chFail', { ch: c }); }
       return;
     }
     c.e += dt; h.up = [0, 0]; const k = Math.min(1, c.e / 0.5); h.fat = 0;
@@ -184,7 +165,7 @@ export class Skills {
   }
   pad(it) { const p = this.city.prop('base', it.hx, it.hz, { s: it.r, y: 0.2 }); p.sy = 1 / it.r; this.pads = [...(this.pads || []), { p, it }]; }
   gulp(h) { // 蛇吞象：接手当前卡住的目标，否则找可越级目标，再没有就上巨型甜甜圈
-    const c = this.S(h).ch; if (c) { if (c.phase !== 'in' && c.phase !== 'wait') return false; c.kind = 'gift'; c.got++; c.left = this.win; if (c.got >= c.need) c.won = true; this.emit('challenge', { ch: c }); return true; }
+    const c = this.S(h).ch; if (c) { if (c.phase !== 'in' && c.phase !== 'wait') return false; c.kind = 'gift'; c.win = true; c.p = 1; c.T = Math.max(1.2, c.t + 0.4); this.emit('challenge', { ch: c }); return true; }
     let best = null, bs = -1; const R = 26 + h.r * 3; for (const [it, d] of this.near(h, R)) { const nd = it.r * NEED; if (it.linked || nd <= h.r || nd > h.r * T.GIFT || it.pts < 6) continue; const s = (it === h.lock?.it ? 900 : 0) + (h.pref && CATS[h.pref].includes(it.type) ? 500 : 0) + (it.type === 'fountain' ? 60 : 0) + it.pts - d; if (s > bs) { bs = s; best = it; } }
     if (!best) { best = this.city.prop('donut', h.x + h.r * 2.2, h.z + 1, { s: h.r * 1.16, label: 'prop' }); this.start(h, best, 'gift'); return true; }
     const it = best; this.city.hold(it); this.S(h).go = { it, t: 0, x: h.x, z: h.z }; h.noEat = true; this.stage.route([[h.x, h.z], [it.x, it.z]], h.color, 1.4); return true;

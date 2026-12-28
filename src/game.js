@@ -73,7 +73,8 @@ export class Game {
     for (const o of this.holes) { if (o === h || o.dead) continue; const d = Math.hypot(o.x - h.x, o.z - h.z) - o.r - h.r; if ((o.giant || o.tr > h.tr * 1.15) && !h.busy && d < 9 + o.r) { const l = Math.hypot(h.x - o.x, h.z - o.z) || 1; return h.goal = { x: h.x + (h.x - o.x) / l * 20 + (Math.random() - 0.5) * 14, z: h.z + (h.z - o.z) / l * 20 + (Math.random() - 0.5) * 14, flee: 1 }; } }
     if (lk) return h.goal = lk;
     for (const o of this.holes) { if (o === h || o.dead || o.busy || h.tr < o.tr * 1.15 || o.guard > this.skills.t || !safe(o.x, o.z, 0)) continue; const d = Math.hypot(o.x - h.x, o.z - h.z); if (d > 26 + h.r * 3) continue; const s = (o.score * 0.6 + 25) / Math.pow(d + 5, 1.5); if (s > bs) { bs = s; best = o; h.hunting = true; } }
-    for (const it of this.city.items) { if (!it.solid || it.state !== IDLE || it.r * 1.06 > h.r || it.safe > this.skills.t || !safe(it.x, it.z, 3)) continue; const d = Math.hypot(it.x - h.x, it.z - h.z); const s = (it.loot ? Math.min(90, this.loot.worth(h, it)) : it.pts) / Math.pow(d + 3 + h.r * 0.3, 1.5) * (it === h.goal ? 1.6 : 1); if (s > bs) { bs = s; best = it; h.hunting = false; } }
+    const taken = new Set(); for (const o of this.holes) if (o !== h && !o.dead && o.goal?.state === IDLE && Math.hypot(o.goal.x - o.x, o.goal.z - o.z) - o.r < Math.hypot(o.goal.x - h.x, o.goal.z - h.z) - h.r) taken.add(o.goal); // 别人更近的就不抢，免得挤成一团
+    for (const it of this.city.items) { if (!it.solid || it.state !== IDLE || it.r * 1.06 > h.r || it.safe > this.skills.t || !safe(it.x, it.z, 3)) continue; const d = Math.hypot(it.x - h.x, it.z - h.z); const s = (it.loot ? Math.min(90, this.loot.worth(h, it)) : it.pts) / Math.pow(d + 3 + h.r * 0.3, 1.5) * (it === h.goal ? 1.6 : 1) * (taken.size && taken.has(it) ? 0.25 : 1); if (s > bs) { bs = s; best = it; h.hunting = false; } }
     h.goal = best;
   }
   // 上一局玩过、最近还在说话的观众直接进场，真人优先
@@ -81,6 +82,17 @@ export class Game {
   revive(dt) { for (const h of this.holes) (this.prev ||= new Set()).add(h.user.id); if (this.zone.phase === 'final') return; for (const r of [...this.revs]) if ((r.t -= dt) <= 0) { if (this.alive().length >= this.max) r.t = 2; else this.join(r.user); } }
   // 圈外掉体型；送礼增益期间免疫
   storm(h, dt) { const out = this.zone.inside(h.x, h.z) < 0; if (out && !h.busy) { const H = TUNE.ZONE.hurt; h.score *= Math.exp(-dt * H[Math.min(H.length - 1, this.zone.i)]); h.tr = Math.min(20, Hole.radius(h.score)); if (Math.random() < dt * 9) this.fx.add({ x: h.x + (Math.random() - 0.5) * h.r * 2, y: 0.5, z: h.z + (Math.random() - 0.5) * h.r * 2, vx: 0, vz: 0, vy: 6, g: 0, size: 0.12 + h.r * 0.05, life: 0.8, c: [0.85, 0.3, 1] }); } if (out && !h.out) this.emit('out', { hole: h }); h.out = out; }
+  // 互相推挤，不叠在一起走。能吞的允许贴到边上吸，吸干了才放进洞里
+  shove(dt) {
+    const S = TUNE.SHOVE, now = this.skills.t, k = 1 - Math.exp(-dt * S.push), l = this.holes.filter(h => !h.dead && !h.air && !h.toss && !h.giant), D = EDGE - 3, prey = (a, b) => a.tr > b.tr * 1.12 && !b.busy && !(b.guard > now) && !(b.rush > 0) && !a.stuck && !(a.choke > 0);
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) {
+      const p = l[i], q = l[j], a = p.r >= q.r ? p : q, b = a === p ? q : p; let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > a.r + b.r + 0.3) continue; if (b.by === a && b.hp < 0.06) continue;
+      const m = b.by === a || prey(a, b) ? a.r + b.r * S.edge : (a.r + b.r) * 1.12, o = m - d; if (o <= 0) continue; if (d < 0.05) { const w = b.id * 2.4; dx = Math.cos(w); dz = Math.sin(w); d = 1; }
+      const nx = dx / d, nz = dz / d, fa = !a.ctl && !a.stuck, fb = !b.ctl && !b.stuck; if (!fa && !fb) continue; const wa = !fa ? 0 : !fb ? 1 : b.r / (a.r + b.r), s = o * k; a.x -= nx * s * wa; a.z -= nz * s * wa; b.x += nx * s * (1 - wa); b.z += nz * s * (1 - wa);
+      for (const h of [a, b]) { h.x = Math.max(-D + h.r, Math.min(D - h.r, h.x)); h.z = Math.max(-D + h.r, Math.min(D - h.r, h.z)); }
+      if (b.by !== a) { const v = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz; if (v > 0) { if (fa) { a.vx -= nx * v * wa; a.vz -= nz * v * wa; } if (fb) { b.vx += nx * v * (1 - wa); b.vz += nz * v * (1 - wa); } if (v > 7 && !((a.bumpT || 0) > now)) { a.bumpT = b.bumpT = now + 1; a.sq.x = b.sq.x = 1.16; a.sq.z = b.sq.z = 0.9; this.skills.sfx('boing', b, 1); } } }
+    }
+  }
   // 大洞碰到小洞：先把对方越吸越小，吸干才吞掉；被吸的人越跑越快
   drain(dt) {
     const D = TUNE.DRAIN, now = this.skills.t;
@@ -108,7 +120,7 @@ export class Game {
   rgb(h) { return h.rgb ||= [1, 3, 5].map(i => (parseInt(h.color.slice(i, i + 2), 16) / 255) ** 2.2); }
   step(dt, yaw) {
     this.t += dt;
-    if (this.phase === 'play') { this.time -= dt; if (this.time <= 0) { this.skills.endRound(); this.fans.end(); this.loot.clear(); this.crew.end(); this.gags.clear(); this.phase = 'rest'; this.time = REST; this.emit('end', { top: this.alive().sort((a, b) => b.score - a.score).slice(0, 3), helper: this.alive().filter(h => h.assists).sort((a, b) => b.assists - a.assists)[0] }); } }
+    if (this.phase === 'play') { this.time -= dt; if (this.time <= 0) { this.skills.endRound(); this.fans.end(); this.loot.clear(); this.crew.end(); this.gags.clear(); this.phase = 'rest'; this.time = REST; this.emit('end', { top: this.alive().sort((a, b) => b.score - a.score).slice(0, 3) }); } }
     else if (this.phase === 'ready') { this.time -= dt; if (this.time <= 0) { if (this.alive().length) this.start(); else this.time = 5; } } // 没人就一直等
     else { this.time -= dt; if (this.time <= 0) { for (const h of this.holes) h.dispose(); this.holes = []; this.leader = null; this.city.reset(); this.round++; if (this.useReady) this.ready(); else this.start(); this.comeback(); } }
     const zv = this.zone.update(ROUND - this.time, ROUND, this.phase === 'play'); if (zv) { if (zv === 'shrink') this.loot.drop(this.zone.i); this.emit('zone', { type: zv, i: this.zone.i, next: this.zone.next }); } if (this.phase === 'play') this.revive(dt);
@@ -134,7 +146,7 @@ export class Game {
         else if (d < h.r + it.r * 0.5) { if (it.h > 3) it.wob = 1; if (this.skills.contact(h, it)) break; }
       }
     }
-    if (this.phase === 'play') this.drain(dt);
+    if (this.phase === 'play') { this.shove(dt); this.drain(dt); }
     if (this.holes.some(h => h.gone)) this.holes = this.holes.filter(h => !h.gone);
     let top = null; for (const h of this.holes) if (!h.dead && (!top || h.score > top.score)) top = h; if (top && top.score > 10 && top !== this.leader && (!this.leader || this.leader.dead || top.score > this.leader.score * 1.04)) { this.leader = top; this.emit('leader', { hole: top }); }
     for (const h of this.holes) h.update(dt, yaw, h === this.leader, this.t);

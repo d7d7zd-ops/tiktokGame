@@ -52,7 +52,7 @@ let uid = 0;
 export class Hole {
   constructor(scene, user, color) {
     this.id = ++uid; this.user = user; this.color = color; this.scene = scene;
-    this.x = this.z = 0; this.vx = this.vz = 0; this.score = 0; this.r = 0.01; this.tr = 1.5; this.dead = false; this.think = 0; this.chomp = 0; this.blink = 2 + Math.random() * 3; this.born = 0; this.goal = null; this.sink = 0; this.lx = 0; this.lz = 1; this.kills = 0; this.y = 0; this.flash = 0; this.mood = ''; this.look = null; this.up = [0, 0]; this.sq = { x: 1, z: 1 }; this.sqT = { x: 1, z: 1 }; this.fat = 0; this.ring = 0; this.hat = 0; this.assists = 0; this.air = false; this.giant = this.lens = 0; this.hp = 1; this.sucked = this.esc = 0; this.by = null; this.boost = 1; this.speed = 1; this.eaten = 0; this.dye = '';
+    this.x = this.z = 0; this.vx = this.vz = 0; this.score = 0; this.r = 0.01; this.tr = 1.5; this.dead = false; this.think = 0; this.chomp = 0; this.blink = 2 + Math.random() * 3; this.born = 0; this.goal = null; this.sink = 0; this.lx = 0; this.lz = 1; this.kills = 0; this.y = 0; this.flash = 0; this.mood = ''; this.look = null; this.up = [0, 0]; this.sq = { x: 1, z: 1 }; this.sqT = { x: 1, z: 1 }; this.fat = 0; this.ring = 0; this.hat = 0; this.air = false; this.giant = this.lens = 0; this.hp = 1; this.sucked = this.esc = 0; this.by = null; this.boost = 1; this.speed = 1; this.eaten = 0; this.dye = '';
     const g = this.group = new THREE.Group(), c = new THREE.Color(color), uni = { uC: { value: c }, uTime: U.uTime };
     const M = (geo, mat, p = g) => { const m = new THREE.Mesh(geo, mat); p.add(m); return m; };
     this.mask = M(G.disc, maskMat); this.mask.renderOrder = -10; this.mask.position.y = 0.12;

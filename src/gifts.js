@@ -10,13 +10,17 @@ export const GIFTS = {
   super:   { zh: '超级黑洞', en: 'Super hole', gift: '神秘空投', gen: 'Mystery drop', cost: 520, dur: 30, lane: 'main', hold: 31, buff: '超级黑洞', buffEn: 'Super hole', match: ['神秘空投', 'mystery drop'] },
 };
 export const TUNE = {
-  WINDOW: 8,          // 挑战窗口（秒）
-  FREE: 1.10,         // 免费挑战：物件所需口径 / 当前口径 上限
   GIFT: 1.6,          // 蛇吞象上限
   GRABS: 3,           // 一根仙女棒甩几次舌头
   TWIN: { n: 5, spin: 9.5, max: 40 }, // 分身大风车：分身数、转圈秒数、最多吃几件（路锥、长椅等小件不占名额）
-  OPEN_CD: 20,        // 每人开启免费挑战的间隔
-  BURST_CD: 12, LOCK: 8,
+  // 硬吞大件：碰到比自己略大的东西会自动硬塞，嚼 time 秒后按概率成功或吐出来。max 为物件所需口径 / 当前口径上限；
+  // odds 为成功率 [刚好差一点, 差到上限]，连续失败每次加 pity；cd 为每人两次之间的秒数，open 为全场同时上限。礼物「蛇吞象」必定成功
+  CHEW: { max: 1.22, time: [1.7, 2.6], odds: [0.75, 0.4], pity: 0.25, cd: 9, open: 5 },
+  // 黑洞互相推挤：push 为每秒推开的快慢，贴边吸的时候只允许重叠到 edge
+  SHOVE: { push: 9, edge: 0.27 },
+  // 镜头：近处切换用平移；目标超过 far 米且距上次缩圆超过 gap 秒，才用缩圆转场
+  CUT: { far: 150, gap: 25 },
+  LOCK: 8,
   ROOM: 40,           // 同场人数上限，再来的观众当小弟
   CREW: { per: 4, mag: 0.08, vip: 8 }, // 小弟：每个黑洞最多带几个、每个让磁吸范围扩大几成；vip 为送礼者可超出上限的名额
   // 准备阶段：倒计时秒数、主播延长秒数、攒满开局加速所需点赞、开局加速秒数 [没人点赞, 攒满]、每人出生点旁的搞笑物件数
@@ -26,9 +30,8 @@ export const TUNE = {
   // 评论「找我」：镜头停留 hold 秒，个人冷却 cd 秒，两次之间全场至少隔 gap 秒，最多排 queue 人
   FIND: { hold: 4, cd: 60, gap: 8, queue: 5 },
   GAG: { max: 6 },    // 同时从洞里弹出来的动物上限
-  FREE_MIN_PTS: 12,   // 小于此分值的物件不值得“卡住”
-  FREE_MAX: 3,        // 同时进行的自然触发挑战上限
-  SOLO: 30,           // 近多少秒只有一人活跃时，免费挑战只需一次助力
+  FREE_MIN_PTS: 12,   // 小于此分值的物件不值得硬吞
+  SOLO: 30,           // 近多少秒内说过话算活跃观众
   LOVE: { line: 14, recruit: 0.29, jump: 0.35, range: 3, time: 19 }, // 恋爱脑：队伍上限、招募间隔、跳洞间隔、魅惑半径倍数、持续秒数
   SLAM: { range: 2.1, max: 12 },  // 打嗝火箭落地：波及半径倍数、最多吃几件
   CANDY: [7, 0.006],  // 每根仙女棒最后附赠的甜筒：[基础分, 当前分数百分比]
@@ -79,10 +82,9 @@ export const NEED = 1.06; // 现有规则：r ≥ 物件半径 × 1.06 可吞
 export const CATS = { lamp: ['lamp', 'signal'], car: ['sedan', 'taxi', 'van', 'icevan', 'bus'], fountain: ['fountain'] };
 
 const RULES = [
-  [/^(冲+|冲刺|rush|dash)$/, () => ({ cmd: 'rush' })],
+  [/^(冲+|冲刺|爆吸|rush|dash|suck)$/, () => ({ cmd: 'rush' })],
   [/^(加入|join|1)$/, () => ({ cmd: 'join' })], [/^(找我|我在哪里?|find me|find|where am i)[?？]?$/, () => ({ cmd: 'find' })],
   [/^(吃灯|eat lamp)$/, () => ({ cmd: 'eat', cat: 'lamp' })], [/^(吃车|eat car)$/, () => ({ cmd: 'eat', cat: 'car' })], [/^(吃泉|吃喷泉|eat fountain)$/, () => ({ cmd: 'eat', cat: 'fountain' })],
-  [/^(爆吸|suck)$/, () => ({ cmd: 'burst' })], [/^(?:帮|help)\s*(\d{1,2})(?:号)?$/, m => ({ cmd: 'help', n: +m[1] })],
   [/^(嗨+|hype|party)$/, () => ({ cmd: 'hype' })], [/^(推翻|推翻国王|overthrow)$/, () => ({ cmd: 'coup' })],
 ];
 export function parse(text) {

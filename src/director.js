@@ -1,6 +1,7 @@
-// 自动导播：按优先级与戏剧性挑选镜头。远距离切换用黑洞转场，追逐时两个黑洞同框，镜头缓慢推近
+// 自动导播：按优先级与戏剧性挑选镜头，优先就近。平时平移，偶尔的超远切换用缩圆转场，追逐时两个黑洞同框，镜头缓慢推近
 import * as THREE from 'three';
 import { ARENA } from './city.js';
+import { TUNE } from './gifts.js';
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const WIPE = 0.7;
 export class Director {
@@ -10,7 +11,7 @@ export class Director {
     this.from = { ...this.pose }; this.k = 0; this.wipe = null; this.duo = null; this.shot = { ...shot, until: this.t + hold, start: this.t, hold }; const o = shot.hole || shot.obj;
     if (o) this.live = { ...this.live, x: o.x, z: o.z, dist: shot.hole ? this.distFor(shot.hole) : 78 };
     if (shot.hole) { this.seen.set(shot.hole.user.id, this.t); if (this.seen.size > 400) this.seen.delete(this.seen.keys().next().value); }
-    const d = this.goalPose(0, true); this.far = Math.hypot(d.x - this.from.x, d.z - this.from.z); this.dur = Math.min(2.2, 1.1 + this.far * 0.006); if (this.far > 75 && this.from.dist < 200 && d.dist < 200) this.wipe = 0; this.onCut(this.shot);
+    const d = this.goalPose(0, true); this.far = Math.hypot(d.x - this.from.x, d.z - this.from.z); this.dur = Math.min(2.7, 1.1 + this.far * 0.011); if (this.far > TUNE.CUT.far && this.t - (this.wiped ?? -99) > TUNE.CUT.gap && this.from.dist < 200 && d.dist < 200) { this.wipe = 0; this.wiped = this.t; } this.onCut(this.shot);
   }
   distFor(h) { return h.giant > 15 ? 70 + h.r * 6.4 : 41 + h.r * 9.6; }
   // 观众刚加入 → 给一个专属特写（排队，避免刷屏时乱跳）
@@ -27,7 +28,7 @@ export class Director {
     return { x: l.x, z: l.z, y: 1 + h.y * 0.5, dist: l.dist, pitch: 0.84, yaw: 0.6 + Math.sin(this.t * 0.07) * 0.12 };
   }
   // 好看程度：追逐 > 礼物演出 > 真人 > 榜首；刚拍过的靠后，久没露脸的靠前
-  drama(h, game) { const last = this.seen.get(h.user.id) ?? -60; return (h.by ? 7 : 0) + (game.holes.some(o => o.by === h) ? 6 : 0) + (h.armor || h.sk?.on?.main || h.sk?.on?.twin ? 5 : 0) + (h.sk?.ch ? 3 : 0) + (h === game.leader ? 3 : 0) + (h.user.demo === false ? 2.5 : 0) + (h.hunting ? 1.5 : 0) + (h.out ? 1.5 : 0) + (h.laugh > 0 ? 1.5 : 0) + Math.min(4, (this.t - last) / 12) + Math.random() * 1.5 - (h === this.shot.hole ? 4 : 0); }
+  drama(h, game) { const last = this.seen.get(h.user.id) ?? -60; return (h.by ? 7 : 0) + (game.holes.some(o => o.by === h) ? 6 : 0) + (h.armor || h.sk?.on?.main || h.sk?.on?.twin ? 5 : 0) + (h.sk?.ch ? 3 : 0) + (h === game.leader ? 3 : 0) + (h.user.demo === false ? 2.5 : 0) + (h.hunting ? 1.5 : 0) + (h.out ? 1.5 : 0) + (h.laugh > 0 ? 1.5 : 0) + Math.min(4, (this.t - last) / 12) + Math.random() * 1.5 + 3 * Math.max(0, 1 - Math.hypot(h.x - this.pose.x, h.z - this.pose.z) / 130) - (h === this.shot.hole ? 4 : 0); }
   update(dt, game) {
     this.t += dt; this.game = game; this.ring = game.zone; const live = game.alive(), age = this.t - (this.shot.start || 0), S = this.shot, lost = (S.hole && (S.hole.dead || S.hole.gone)) || (S.obj && S.obj.state === 2);
     this.queue = this.queue.filter(q => !q.shot.hole?.dead && !(q.shot.obj?.state === 2) && this.t - q.at < (q.shot.type === 'spot' ? 3 : 14));

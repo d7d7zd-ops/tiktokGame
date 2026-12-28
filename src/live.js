@@ -22,7 +22,6 @@ export class Bots {
       if ((this.lt = (this.lt ?? 2) - dt) < 0) { this.lt = 0.5 + Math.random(); const l = this.g.alive(), h = l[Math.random() * Math.min(5, l.length) | 0]; if (h) this.g.handle({ type: 'like', user: h.user, count: 1 + Math.random() * 6 | 0 }); }
       if ((this.ft = (this.ft ?? 12) - dt) < 0) { this.ft = 22 + Math.random() * 25; const l = this.g.alive().filter(h => h.user.demo !== false), h = l[Math.random() * l.length | 0]; if (h) this.g.handle({ type: 'follow', user: h.user }); }
       if ((this.rt = (this.rt ?? 5) - dt) < 0) { this.rt = 2 + Math.random() * 4; const l = this.g.alive().filter(h => h.user.demo !== false), h = l[Math.random() * l.length | 0]; if (h) say(h.user.name, '冲'); }
-      for (const c of S.open) if (!c.bot) { c.bot = true; if (Math.random() < 0.75) this.plan.push({ t: 2.6 + Math.random() * 4, f: () => say(any(), '帮' + c.no) }); if (c.h.user.demo !== false && Math.random() < 0.6) this.plan.push({ t: 1.5 + Math.random() * 4, f: () => say(c.h.user.name, '爆吸') }); }
       for (const a of S.parties()) if (!a.bot) { a.bot = true; for (let i = 0; i < 26; i++) this.plan.push({ t: 1.5 + Math.random() * 17, f: () => say(any(), '嗨') }); }
       for (const h of S.kings()) { const b = S.king(h); if (!b.bot) { b.bot = true; const n = Math.floor(Math.random() * (b.need * 1.7)); for (let i = 0; i < n; i++) this.plan.push({ t: 4 + Math.random() * 22, f: () => say(this.names[i], '推翻') }); } }
     }
