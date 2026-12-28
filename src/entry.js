@@ -147,13 +147,32 @@ function fan(p, k, t, eye = 'love') { const c = p.c, s = Math.sin(t * 17 + k * 1
   if (eye === 'cool') { p.box(-17, y - 7, 15, 12, 4, '#150c2c', 2); p.box(2, y - 7, 15, 12, 4, '#150c2c', 2); p.box(-4, y - 5, 8, 3, 1, '#150c2c', 0); } else for (const q of [-1, 1]) { p.oval(q * 9, y, r, r, '#fff', 2.5); p.heart(q * 9, y + 0.5, r * 0.72, '#ff2f68', 0); } }
 function lips(p, x, y, s, r, al) { const c = p.c; c.globalAlpha = cl(al); p.at(x, y, r, s * 24, s * 24, () => { c.beginPath(); c.moveTo(-1, 0); c.bezierCurveTo(-0.6, -0.7, -0.2, -0.7, 0, -0.42); c.bezierCurveTo(0.2, -0.7, 0.6, -0.7, 1, 0); c.bezierCurveTo(0.5, 0.75, -0.5, 0.75, -1, 0); p.ink('#ff2358', 0.13, '#fff'); c.beginPath(); c.moveTo(-0.7, 0); c.quadraticCurveTo(0, 0.16, 0.7, 0); c.lineWidth = 0.09; c.strokeStyle = '#8f0c33'; c.stroke(); }); c.globalAlpha = 1; }
 
+// 小黄鸭（墨镜 + 领结）
+function duck2(p, x, y, s, t, o = {}) { p.at(x, y, o.rot || 0, s, s, () => { const c = p.c, w = Math.sin(t * 16) * 5; p.poly([[-9 + w, 24], [-2 + w, 30], [-16 + w, 30]], '#ff8a2b', 2.5); p.poly([[9 - w, 24], [16 - w, 30], [2 - w, 30]], '#ff8a2b', 2.5); c.beginPath(); c.moveTo(-34, -6); c.quadraticCurveTo(-26, 26, 2, 25); c.quadraticCurveTo(28, 24, 24, -2); c.quadraticCurveTo(-8, 8, -34, -6); c.closePath(); p.ink('#ffd42e', 3.5); p.oval(-6, 9, 13, 8, '#ffb52e', 2.5, 0.2); p.oval(14, -17, 19, 18, '#ffd42e', 3.5); p.box(27, -18, 20, 10 + (o.quack ? 5 : 0), 5, '#ff8a2b', 3); p.poly([[8, 2], [18, 6], [8, 11]], '#ff3f6c', 2.5); p.poly([[28, 2], [18, 6], [28, 11]], '#ff3f6c', 2.5); const g = o.shade || 0; if (g > 0.1) { p.oval(20, -20, 6.5, 7.5, '#fff', 2.5); p.oval(22, -19, 3, 4, INK, 0); } p.box(6, -28 + g * 11, 13, 11, 3, '#1b1238', 2); p.box(21, -28 + g * 11, 13, 11, 3, '#1b1238', 2); p.box(-4, -26 + g * 11, 12, 3.500, 1, '#1b1238', 0); }); }
+const EXTRA = {
+  // 关注：保镖鸭方阵踏步进场，队长压低墨镜看你一眼
+  duck: { zh: '保镖鸭报到', en: 'Duck bodyguard', cost: 50, D: 2.1, H: 42, cues: [[0.1, 'hop'], [0.3, 'hop'], [0.5, 'hop'], [0.85, 'quack'], [1.3, 'boing']], draw(p, t, o) {
+    const [a, b] = sweep(t, 2.1), z = 1 - inn(seg(t, 1.85, 2.02)), halt = seg(t, 0, 0.8), go = inn(seg(t, 1.8, 2.1)) * 300; p.band(a, b, 42, '#2b2358', () => { p.stripes(42, 24, t * 90, '#3a2f78'); p.c.fillStyle = '#ffd93b'; p.c.fillRect(-300, -42, 600, 7); p.c.fillRect(-300, 35, 600, 7); });
+    for (let i = 0; i < 6; i++) { const x = mix(-420, -40, out(halt)) - i * 44 + go; duck2(p, x, 8 - Math.abs(Math.sin(t * 13 + i * 0.4)) * (t < 0.85 ? 9 : 3), 0.72, t * (t < 0.85 ? 1 : 0.2), {}); }
+    const q = seg(t, 1.0, 1.25), jump = Math.sin(seg(t, 0.8, 1) * PI) * 26; duck2(p, mix(-380, -98, out(halt)) + go, -2 - jump, 1.35, t < 0.85 ? t : 0, { shade: q, quack: t > 0.85 && t < 1.1 }); if (t > 0.85 && t < 1.5) p.text('嘎！', -32, -56, 34, '#ffe14d', 0.15, back(seg(t, 0.85, 0.98)), back(seg(t, 0.85, 0.98)));
+    if (t > 1.02 && t < 1.4) p.star(-68, -26, 22 * Math.sin(seg(t, 1.02, 1.4) * PI), 4, 4, t * 3, '#fff', 0); p.word(o.title, 68, 2, 42, 196, i => ({ k: back(seg(t, 0.95 + i * 0.07, 1.18 + i * 0.07)) * z, y: -Math.abs(Math.sin(t * 9 - i * 0.6)) * 4, c: i < 3 ? '#ffe14d' : '#fff' }));
+  } },
+  // 全场点赞：母鸡狂奔，每个蛋裂开蹦出一个字
+  hen: { zh: '巨型母鸡来啦', en: 'Giant hen', cost: 60, D: 2.1, H: 42, cues: [[0.05, 'cluck'], [0.75, 'pop'], [0.9, 'pop'], [1.05, 'pop'], [1.2, 'cluck']], draw(p, t, o) {
+    const [a, b] = sweep(t, 2.1), c = p.c, x = mix(-300, 330, seg(t, 0.05, 1.05)), y = -Math.abs(Math.sin(t * 19)) * 20 + 4, l = [...o.title], n = l.length, z = 1 - inn(seg(t, 1.85, 2.02)); p.band(a, b, 42, '#7fd8f5', () => { p.stripes(42, 26, -t * 200, '#9be4fa'); c.fillStyle = '#ffd98a'; c.fillRect(-300, 26, 600, 20); for (let i = 0; i < 40; i++) p.poly([[-290 + i * 15, 27], [-286 + i * 15, 18 + rnd(i) * 6], [-283 + i * 15, 27]], '#e8b04f', 0); });
+    const w = Math.min(44, 280 / n), sz = w * 1.02; l.forEach((ch, i) => { const ex = (i - (n - 1) / 2) * w, t0 = 0.05 + (ex + 300 + 40) / 630, u = seg(t, t0, t0 + 0.2), cr = t0 + 0.3 + 0.12, op = seg(t, cr, cr + 0.18); if (u <= 0) return; if (op <= 0) p.oval(ex, mix(-6, 6, u * u) - Math.sin(seg(t, t0 + 0.2, t0 + 0.42) * PI) * 6, 15, 20, i % 3 ? '#fff6e6' : '#ffd23e', 3.5, Math.sin(t * 40 + i) * 0.12 * u); else { for (const s of [-1, 1]) if (op < 1) p.at(ex + s * op * 26, 6 + op * op * 44, s * op * 2, 1 - op * 0.5, 1 - op * 0.5, () => p.poly([[-14, 0], [-8, -6], [-3, 1], [3, -6], [8, 0], [14, -5], [12, 12], [0, 19], [-12, 12]], '#fff6e6', 3)); p.text(ch, ex, 0 - Math.sin(op * PI) * 20, sz, i % 2 ? '#ffe14d' : '#fff', 0, back(op) * z, back(op) * z); } });
+    p.at(x, y - 4, Math.sin(t * 19) * 0.12, 1.25, 1.25, () => { const f = Math.sin(t * 38) * 9; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 8, 22); c.lineTo(s * 8 + f * s, 38); c.lineTo(s * 8 + f * s + 10, 38); c.lineWidth = 5; c.lineCap = 'round'; c.strokeStyle = '#ff9d2b'; c.stroke(); } for (const r of [-0.9, -0.5, -0.1]) p.oval(-34, -10 + r * 8, 17, 7, '#ffe9d2', 3, 0.7 + r); p.oval(-2, 4, 34, 25, '#fff', 3.5); p.oval(26, -24, 16, 18, '#fff', 3.5); for (const [q, r] of [[18, 6], [26, 7], [34, 6]]) p.oval(q, -44, r, r + 2, '#ff3f55', 3); p.oval(40, -10, 5, 8, '#ff3f55', 2.5); p.poly([[40, -28], [58, -21], [40, -15]], '#ff9d2b', 3); p.oval(30, -28, 7, 8, '#fff', 2.5); p.oval(32, -27, 3, 3, INK, 0); p.at(-6, 2, -0.5 + Math.sin(t * 50) * 0.6, 1, 1, () => p.oval(-6, 2, 17, 11, '#ffe9d2', 3)); }); if (t < 1) p.text('咯咯哒！', x - 20, -66, 24, '#fff', -0.08);
+  } },
+};
+Object.assign(SCENES, EXTRA); const info = k => GIFTS[k] || EXTRA[k];
+
 /* ---------- 播放器：同屏只演一段，贵的先演，排队时加速 ---------- */
 export class Entry {
   constructor(parent, { lang = 'zh', sent, sfx = () => { }, off = false } = {}) { this.cv = document.createElement('canvas'); this.cv.className = 'entry'; parent.append(this.cv); this.p = new Pen(this.cv.getContext('2d')); this.lang = lang; this.sent = sent; this.sfx = sfx; this.off = off; this.q = []; this.cur = null; this.t = 0; this.seen = new Map(); this.imgs = new Map(); this.cv.hidden = true; }
   add(h, key, n, up) {
     if (this.off) return; const id = key + '|' + h.user.id, same = this.cur?.id === id ? this.cur : this.q.find(e => e.id === id); if (same) { same.n = n; return; }
     const last = this.seen.get(id); if (last != null && this.t - last < TUNE.STREAK.gap + 1 && !up) { this.seen.set(id, this.t); return; } // 连击期间不重复出场，跨档再来一次
-    const cost = GIFTS[key].cost; if (cost < 10 && this.q.length > 1) return; if (this.seen.size > 500) this.seen.clear(); this.q.push({ id, h, key, n, cost, at: this.t }); this.q.sort((a, b) => b.cost - a.cost || a.at - b.at); if (this.q.length > 6) this.q.pop(); if (!this.cur) this.next();
+    const cost = info(key).cost; if (cost < 10 && this.q.length > 1) return; if (this.seen.size > 500) this.seen.clear(); this.q.push({ id, h, key, n, cost, at: this.t }); this.q.sort((a, b) => b.cost - a.cost || a.at - b.at); if (this.q.length > 6) this.q.pop(); if (!this.cur) this.next();
   }
   // 该礼物的出场动画正在演：让技能稍等，演完正好接上
   holding(h, key) { const c = this.cur; return !!c && c.key === key && c.h === h && c.cost >= 10 && c.t < c.s.D - 0.35; }
@@ -167,7 +186,7 @@ export class Entry {
   draw(W, H, dpr) {
     const e = this.cur, cv = this.cv; if (!e) { cv.hidden = true; return; } cv.hidden = false; const k = Math.min(dpr, 1.6), w = Math.round(W * k), h = Math.round(H * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const p = this.p, c = p.c, { t, s } = e, u = w / 360; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h); if (s.dim) { c.fillStyle = `rgba(20,8,48,${s.dim * Math.min(seg(t, 0, 0.3), 1 - seg(t, s.D - 0.25, s.D))})`; c.fillRect(0, 0, w, h); }
-    c.setTransform(u, 0, 0, u, w / 2, h * CY); c.rotate(TILT); c.save(); s.draw(p, t, { color: e.h.color, title: GIFTS[e.key][this.lang] || GIFTS[e.key].zh, D: s.D }); c.restore(); this.plate(e);
+    c.setTransform(u, 0, 0, u, w / 2, h * CY); c.rotate(TILT); c.save(); s.draw(p, t, { color: e.h.color, title: info(e.key)[this.lang] || info(e.key).zh, D: s.D }); c.restore(); this.plate(e);
   }
   // 名牌：头像、昵称、送了什么
   plate(e) {

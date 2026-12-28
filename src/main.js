@@ -43,15 +43,18 @@ const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'challenge') dir.want({ type: 'follow', hole: d.ch.h, tag: 'player' }, d.ch.left + 3, d.ch.kind === 'gift' || d.ch.h.user.demo === false ? 4 : 2);
   if (type === 'chWin' && d.ch.h === dir.focus) dir.shake = 0.7;
   if (type !== 'eat' || d.hole === dir.focus) hud.on(type, d);
-  if (type === 'zone') { sfx.play('alarm'); if (d.type === 'shrink') dir.want({ type: 'wide' }, 4, 3); }
-  if (type === 'breakaway') sfx.play('whoosh', d.hole);
-  if (type === 'drain') sfx.play('slurp', d.victim);
+  if (type === 'zone') { sfx.play('alarm'); if (d.type === 'shrink') dir.want({ type: 'spot', ...game.loot.scene(d.i) }, 4.2, 3.6); }
+  if (type === 'hen') { dir.want({ type: 'track', obj: d.obj }, 6.5, 3.8); entry.add({ user: d.user || { id: 'hen', name: hud.L.all, avatar: '' }, color: '#ffc52e' }, 'hen', 1, true); }
+  if (type === 'follow') entry.add(d.hole || { user: d.user, color: '#ffc52e' }, 'duck', 1, true);
+  if (type === 'plug') { if (d.hole === dir.focus || d.foe === dir.focus) dir.punch = 1; if (d.hole.user.demo === false) dir.want({ type: 'follow', hole: d.hole, tag: 'duel' }, 5, 3.2); }
+  if (type === 'breakaway') { sfx.play('whoosh', d.hole); if (d.hole === dir.focus || d.from === dir.focus) dir.punch = 0.8; }
+  if (type === 'drain') { sfx.play('slurp', d.victim); if (d.victim.user.demo === false || d.hole === game.leader) dir.want({ type: 'follow', hole: d.victim, tag: 'duel' }, 5, 3); }
   if (type === 'revive' && d.hole.user.demo === false) dir.want({ type: 'follow', hole: d.hole, tag: 'player', close: true }, 7, 3);
   if (type === 'join' || type === 'again') { const demo = d.hole.user.demo !== false; dir.want({ type: 'follow', hole: d.hole, tag: 'fresh', close: true }, 7, demo ? 1 : 3); }
   if (type === 'eat') { hud.pop(d.hole, Math.round(d.pts)); if (d.hole === dir.focus && d.item.pts >= 90) dir.shake = d.hole.giant ? Math.max(dir.shake, 0.42) : Math.min(1, 0.4 + d.item.pts / 320); }
-  if (type === 'kill') { if (d.hole === dir.focus || d.victim === dir.focus) dir.shake = 0.8; if (d.victim.score > 60) dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 7, 2); }
+  if (type === 'kill') { if (d.hole === dir.focus || d.victim === dir.focus) { dir.shake = 0.8; dir.punch = 1; } if (d.victim.score > 60) dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 7, 2); }
 }, { stage: new Stage(scene), sfx: sfx.play, hold: (h, key) => entry.holding(h, key), onAir: h => dir.focus === h && dir.k > 0.75, yaw: () => dir.pose.yaw, delay: +(Q.get('delay') || 0) });
-hud.onGulp = (h, key) => { h.chomp = 1; h.sq.x = h.sq.z = 1.1 + Math.min(0.14, GIFTS[key].cost / 2500); fx.burst(h.x, 1, h.z, '#ffe27a', GIFTS[key].cost >= 99 ? 26 : 9, 1 + h.r * 0.13); sfx.play('take', h); };
+hud.onGulp = (h, key) => { if (key === 'thumb') { h.sq.x = 1.12; h.sq.z = 0.9; fx.burst(h.x, 1, h.z, '#ff7ab0', 3, 0.8 + h.r * 0.1); sfx.play('pop', h, 5); return; } h.chomp = 1; h.sq.x = h.sq.z = 1.1 + Math.min(0.14, GIFTS[key].cost / 2500); fx.burst(h.x, 1, h.z, '#ffe27a', GIFTS[key].cost >= 99 ? 26 : 9, 1 + h.r * 0.13); sfx.play('take', h); };
 dir.onCut = s => hud.cut(s); hud.cut(dir.shot);
 const bots = Q.get('bots') === '0' ? null : new Bots(game, +(Q.get('bots') || 18));
 if (Q.get('ws')) connect(Q.get('ws'), e => { e.user.demo = false; game.handle(e); });
@@ -86,11 +89,11 @@ function placeSun() {
 function step(dt) { bots?.update(dt); game.step(dt, dir.pose.yaw); city.update(dt, game.holes.concat(game.skills.extras())); fx.update(dt); dir.update(dt, game); entry.step(dt); }
 function draw(dt) {
   placeSun(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); city.sync(frustum);
-  const h = dir.focus, hl = lens.uniforms.uHole.value; hl.w = lens.uniforms.uNight.value = 0; if (h && !h.dead) { foc.set(h.x, 0.5, h.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (h.twins?.length ? h.r * 2.9 + 4 : h.r * 1.5 + 2.2) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - h.r * 0.6); lens.uniforms.uNight.value = h.party ? (h.party.night || 0) * Math.min(1, dir.k) : 0; if (h.lens || h.party) hl.set(foc.x * 0.5 + 0.5, foc.y * 0.5 + 0.5, Math.max(h.r, 3) * 1.08 / (z * Math.tan(camera.fov * Math.PI / 360)) * 0.5, h.lens * (dir.k < 1 ? dir.k : 1)); } else U.uFocus.value.z = 0;
+  const h = dir.focus, hl = lens.uniforms.uHole.value; hl.w = lens.uniforms.uNight.value = 0; if (h && !h.dead) { foc.set(h.x, 0.5, h.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (h.twins?.length ? h.r * 2.9 + 4 : h.r * 1.5 + 2.2) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - h.r * 0.6); lens.uniforms.uNight.value = h.party ? (h.party.night || 0) * Math.min(1, dir.k) : 0; if (h.lens || h.party) hl.set(foc.x * 0.5 + 0.5, foc.y * 0.5 + 0.5, Math.max(h.r, 3) * 1.08 / (z * Math.tan(camera.fov * Math.PI / 360)) * 0.5, h.lens * (dir.k < 1 ? dir.k : 1)); } else if (dir.shot.obj || dir.shot.type === 'spot') { const o = dir.shot.obj || dir.shot; foc.set(o.x, 4, o.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (dir.shot.obj ? 11 : 19) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - 5); } else U.uFocus.value.z = 0;
   lens.uniforms.uTilt.value = dir.pose.dist > 300 ? 0.55 : 1; hud.update(dt, game, camera, W, H, dir); composer.render(dt); entry.draw(W, H, dpr);
 }
 { // 预热礼物道具的模型与着色器，避免首次送礼卡顿
-  const w = ['duck', 'tyre', 'pot', 'donut', 'mic', 'lid', 'lamp', 'cone', 'base', 'houseA', 'houseB', 'shopDonut', 'shopBurger', 'shopCafe', 'aptB', 'tree', 'pine', 'blossom', 'clock', 'burger', 'icecone'].map(t => city.prop(t, 0, 0, { y: -400 })); draw(0); w.forEach(p => city.drop(p)); city.props = [];
+  const w = ['duck', 'tyre', 'pot', 'donut', 'mic', 'lid', 'lamp', 'cone', 'base', 'houseA', 'houseB', 'shopDonut', 'shopBurger', 'shopCafe', 'aptB', 'tree', 'pine', 'blossom', 'clock', 'burger', 'icecone', 'hen'].map(t => city.prop(t, 0, 0, { y: -400 })); draw(0); w.forEach(p => city.drop(p)); city.props = [];
 }
 const clock = new THREE.Clock(); let auto = Q.get('manual') !== '1';
 // 显卡重置（画面丢失）：three 会自动恢复；4 秒还没恢复就重载页面，避免直播一直黑屏
@@ -110,6 +113,7 @@ $('scene').onclick = () => { // 摆好“喷泉差一口”的演示现场
   const u = me(), h = game.find(u.id) || game.join(u); if (!h) return; const f = city.items.filter(i => i.type === 'fountain' && i.state === 0).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; if (!f || h.sk?.ch) return; h.score = 131; h.tr = f.r * 1.06 / 1.16; h.x = f.x - 9; h.z = f.z + 3; h.pref = 'fountain'; dir.cut({ type: 'follow', hole: h, tag: 'player', pr: 4 }, 14); game.handle({ type: 'gift', user: u, gift: 'gulp', count: 1 }); };
 if (bots) { $('helpers').onchange = e => { bots.helpers = e.target.checked; }; $('spend').onchange = e => { bots.spend = e.target.checked; }; }
 $('snd').checked = sfx.on; $('snd').onchange = e => { sfx.on = e.target.checked; };
+$('like').onclick = () => game.handle({ type: 'like', user: me(), count: 15 }); $('allike').onclick = () => { for (let i = 0; i < 4; i++) game.handle({ type: 'like', user: makeUser('热心路人' + i), count: 50 }); }; $('fol').onclick = () => { const u = me(); game.fans.followers.delete(u.id); game.handle({ type: 'follow', user: u }); };
 document.getElementById('next').onclick = () => { dir.shot.until = 0; };
 document.getElementById('wide').onclick = () => dir.cut({ type: 'wide' }, 9);
 document.getElementById('safe').onchange = e => stage.classList.toggle('safe', e.target.checked);

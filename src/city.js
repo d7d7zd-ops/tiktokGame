@@ -1,5 +1,6 @@
 // 城市：地表、摆件布局、实例化渲染、车流行人、坠落与重生
 import { TUNE } from './gifts.js';
+import { THEMES } from './loot.js';
 import * as THREE from 'three';
 import { Kit, TYPES, buildModel, GRASS, SAND, TILE, WATER, WHEEL_Y, CABINS } from './models.js';
 import { toyMaterial, seaMaterial, U } from './toon.js';
@@ -20,8 +21,8 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Qua
 
 export class City {
   constructor(scene, seed = 7) { this.parties = [];
-    this.scene = scene; this.rand = rng(seed); this.items = []; this.cars = []; this.peds = []; this.byType = {}; this.t = 0;
-    this.buildGround(); this.layout(); this.traffic(); this.extra(); this.decor(); this.instantiate();
+    this.scene = scene; this.rand = rng(seed); this.items = []; this.loot = []; this.cars = []; this.peds = []; this.byType = {}; this.t = 0;
+    this.buildGround(); this.layout(); this.traffic(); this.extra(); this.stock(); this.decor(); this.instantiate();
   }
   add(type, x, z, rot = 0, o = {}) {
     const T = TYPES[type];
@@ -130,6 +131,12 @@ export class City {
       for (let q = 0, n = 0; q < 60 && n < 2; q++) { const t = big[R() * big.length | 0], r = TYPES[t].r, L = 13.6 - r * 0.6, x = bc(i) + (R() - 0.5) * 2 * L, z = bc(j) + (R() - 0.5) * 2 * L; if (free(x, z, r + 0.3)) { put(t, x, z, (R() * 4 | 0) * Math.PI / 2); n++; } }
       for (let q = 0, n = 0; q < 90 && n < 13; q++) { const t = small[R() * small.length | 0], r = TYPES[t].r, x = bc(i) + (R() - 0.5) * 32, z = bc(j) + (R() - 0.5) * 32; if (free(x, z, r + 0.15)) { put(t, x, z, R() * 6.28, { s: 0.9 + R() * 0.3 }); n++; } }
     }
+  }
+
+  // 空投库存：平时不在场上，由 loot.js 投放
+  stock() {
+    const put = (t, theme, s) => { const it = this.add(t, 0, 0, this.rand() * 6.28, { s }); it.state = GONE; it.loot = true; it.theme = theme; this.loot.push(it); };
+    THEMES.forEach((l, i) => { for (let q = 0; q < TUNE.LOOT.n[i]; q++) put(l[q % l.length], i, 1 + i * 0.12); }); for (let q = 0; q < TUNE.FANS.eggs + 4; q++) put(q % 9 ? 'egg' : 'goldegg', 9, 1);
   }
 
   /* 车流：沿路网右行，路口贝塞尔转弯 */
@@ -245,7 +252,7 @@ export class City {
   /* 被黑洞吃掉 */
   eat(it, hole) { if (it.dn) this.still(it); it.x += it.ox2 || 0; it.z += it.oz2 || 0; it.ox2 = it.oz2 = 0; it.state = FALL; it.t = 0; it.vy = 0; it.hole = hole; it.ox = it.x - hole.x; it.oz = it.z - hole.z; it.rad = hole.r; it.quick = !!hole.giant; it.ang = Math.atan2(it.oz, it.ox); it.spin = (Math.random() - 0.5) * 3; it.drop = (it.drop || 0) - (it.lift || 0); it.lift = 0; if (it.linked) for (const l of it.linked) { l.state = GONE; } }
   regrow(it) { it.big = 1; it.ox2 = it.oz2 = it.lift = 0; it.state = POP; it.t = 0; it.x = it.hx; it.z = it.hz; it.rot = it.hrot; it.tiltX = it.tiltZ = 0; it.drop = 0; it.dirty = true; if (this.cars.includes(it)) { if (it.turn) [it.dx, it.dz] = it.turn; this.seg(it); it.u = Math.random() * it.len; it.v = 0; } if (it.linked) for (const l of it.linked) { l.state = POP; l.t = 0; l.dirty = true; } }
-  reset() { for (const it of this.items) if (!it.parent && (it.state !== IDLE || (it.v === undefined && !it.person && !it.ph && (it.x !== it.hx || it.z !== it.hz)))) this.regrow(it); }
+  reset() { for (const it of this.items) if (it.loot) it.state = GONE; else if (!it.parent && (it.state !== IDLE || (it.v === undefined && !it.person && !it.ph && (it.x !== it.hx || it.z !== it.hz)))) this.regrow(it); }
 
   update(dt, holes) {
     this.t += dt; U.uTime.value += dt; this.parties = holes.filter(h => !h.dead && h.party).map(h => h.party);
@@ -259,7 +266,7 @@ export class City {
       if (it.state === FALL) this.fall(it, dt);
       else if (it.state === IDLE && (it.dn || this.parties.length) && it.solid && !it.linked && !it.parent && !it.person) { const a = this.parties.length ? this.dancer(it.x, it.z) : null; if (a) this.groove(it, a); else if (it.dn) this.still(it); }
 
-      else if (it.state === GONE && !it.parent) {
+      else if (it.state === GONE && !it.parent && !it.loot) {
         it.t -= dt; if (it.t < 0) { if (holes.every(h => Math.hypot(h.x - it.hx, h.z - it.hz) > h.r + it.r + 5)) this.regrow(it); else it.t = 4; }
       } else if (it.state === POP) {
         it.t += dt; const u = Math.min(1, it.t / 0.75), e = 1 - Math.pow(2, -9 * u) * Math.cos(u * 11); it.sy = Math.max(0.01, e); it.sx = Math.max(0.01, 0.55 + 0.45 * u + (e - 1) * -0.35); it.dirty = true; if (u >= 1) { it.sx = it.sy = 1; it.state = IDLE; }

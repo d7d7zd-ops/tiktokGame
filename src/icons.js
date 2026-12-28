@@ -1,5 +1,6 @@
 // 礼物小图标（SVG）
 const I = {
+  thumb: '<path d="M20 30L30 8c7 0 9 5 8 10l-1 8h14c6 0 7 5 6 9l-4 16c-1 4-4 6-8 6H20z" fill="#ffd93b" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><rect x="6" y="28" width="13" height="30" rx="4" fill="#ff4f8b" stroke="#fff" stroke-width="4"/>',
   tongue: '<path d="M12 52L36 28" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M42 6l5 11 12 2-9 8 2 12-10-6-11 6 3-12-9-8 12-2z" fill="#ffd93b"/>',
   dash: '<g transform="rotate(-45 32 32)"><rect x="8" y="20" width="48" height="24" rx="12" fill="#fff"/><path d="M32 20h12a12 12 0 010 24H32z" fill="#ff4f7b"/></g>',
   twin: '<ellipse cx="32" cy="25" rx="17" ry="20" fill="#9fe8ff" stroke="#ffd93b" stroke-width="6"/><path d="M32 46v14" stroke="#ffd93b" stroke-width="7" stroke-linecap="round"/><path d="M25 28l11-13" stroke="#fff" stroke-width="5" stroke-linecap="round"/>',
