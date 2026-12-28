@@ -54,13 +54,16 @@ if (Q.get('ws')) connect(Q.get('ws'), e => { e.user.demo = false; game.handle(e)
 // 后期：MSAA → 辉光 → 色调 → 移轴虚化与暗角
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: low ? 2 : 4, stencilBuffer: true });
 const composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera));
-if (!low) composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.5, 1.0)); composer.addPass(new OutputPass());
+// 个别显卡会算出 NaN 像素，经泛光模糊会扩散成整屏黑：进模糊前先滤掉
+const CLEAN = 'vec3 clean(vec3 c){ return vec3(c.r>=0.&&c.r<64.?c.r:0.,c.g>=0.&&c.g<64.?c.g:0.,c.b>=0.&&c.b<64.?c.b:0.); }\n';
+if (!low) { const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.22, 0.5, 1.0), m = bloom.materialHighPassFilter; m.fragmentShader = CLEAN + m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = texture2D( tDiffuse, vUv ); texel = vec4( clean( texel.rgb ), 1.0 );'); composer.addPass(bloom); }
+composer.addPass(new OutputPass());
 const lens = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uPx: { value: new THREE.Vector2() }, uTilt: { value: 1 }, uHole: { value: new THREE.Vector4() }, uNight: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',
-  fragmentShader: `varying vec2 v; uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uTilt; uniform vec4 uHole; uniform float uNight;
+  fragmentShader: `${CLEAN}varying vec2 v; uniform sampler2D tDiffuse; uniform vec2 uPx; uniform float uTilt; uniform vec4 uHole; uniform float uNight;
   void main(){ vec2 s=v; float dim=0.;
-    if(uHole.w+uNight>0.){ vec2 asp=vec2(uPx.x/uPx.y,1.36), d=(v-uHole.xy)*asp; vec2 q=d/uHole.z; float r=length(q), face=smoothstep(.1,.5,q.y)*(1.-smoothstep(.85,1.25,abs(q.x))), k=(1.-face)*uHole.w*smoothstep(1.02,1.35,r)*exp(-(r-1.)*1.5), a=k*.62; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d*(1.-k*.16); s=uHole.xy+d/asp; dim=max(uHole.w,uNight*.9)*smoothstep(1.2,3.2,r); } // 引力透镜：洞边画面被拧弯，避开脸
+    if(uHole.w+uNight>0.){ vec2 asp=vec2(uPx.x/uPx.y,1.36), d=(v-uHole.xy)*asp; vec2 q=d/max(uHole.z,1e-3); float r=length(q), face=smoothstep(.1,.5,q.y)*(1.-smoothstep(.85,1.25,abs(q.x))), k=(1.-face)*uHole.w*smoothstep(1.02,1.35,r)*exp(-(r-1.)*1.5), a=k*.62; d=mat2(cos(a),-sin(a),sin(a),cos(a))*d*(1.-k*.16); s=uHole.xy+d/asp; dim=max(uHole.w,uNight*.9)*smoothstep(1.2,3.2,r); } // 引力透镜：洞边画面被拧弯，避开脸
     float y=v.y-.52, k=smoothstep(.20,.55,abs(y))*uTilt; vec3 c=vec3(0.); float n=0.;
-    if(k>.01){ for(int i=0;i<20;i++){ float a=float(i)*2.39996, r=sqrt((float(i)+.5)/20.)*k*uPx.y*.0062; c+=texture2D(tDiffuse,s+vec2(cos(a),sin(a))*r/uPx).rgb; n+=1.; } c/=n; } else c=texture2D(tDiffuse,s).rgb;
+    if(k>.01){ for(int i=0;i<20;i++){ float a=float(i)*2.39996, r=sqrt((float(i)+.5)/20.)*k*uPx.y*.0062; c+=clean(texture2D(tDiffuse,s+vec2(cos(a),sin(a))*r/uPx).rgb); n+=1.; } c/=n; } else c=clean(texture2D(tDiffuse,s).rgb);
     float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,1.1); c=mix(c,c*c*(3.-2.*c),.22);
     vec2 q=v-.5; c*=mix(vec3(1.),vec3(.86,.82,.95),smoothstep(.4,1.1,dot(q,q)*2.2)); c*=mix(vec3(1.),vec3(.56,.46,.88),dim*.6); gl_FragColor=vec4(c,1.); }` }); composer.addPass(lens);
 
@@ -85,6 +88,8 @@ function draw(dt) {
   const w = ['duck', 'tyre', 'pot', 'donut', 'mic', 'lid', 'lamp', 'cone', 'base', 'houseA', 'houseB', 'shopDonut', 'shopBurger', 'shopCafe', 'aptB', 'tree', 'pine', 'blossom', 'clock', 'burger', 'icecone'].map(t => city.prop(t, 0, 0, { y: -400 })); draw(0); w.forEach(p => city.drop(p)); city.props = [];
 }
 const clock = new THREE.Clock(); let auto = Q.get('manual') !== '1';
+// 显卡重置（画面丢失）：three 会自动恢复；4 秒还没恢复就重载页面，避免直播一直黑屏
+let lost = 0; canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); clearTimeout(lost); lost = setTimeout(() => location.reload(), 4000); }); canvas.addEventListener('webglcontextrestored', () => clearTimeout(lost));
 renderer.setAnimationLoop(() => { const dt = Math.min(0.05, clock.getDelta()); if (auto) { step(dt); draw(dt); } });
 document.getElementById('load')?.remove();
 
@@ -104,4 +109,4 @@ document.getElementById('next').onclick = () => { dir.shot.until = 0; };
 document.getElementById('wide').onclick = () => dir.cut({ type: 'wide' }, 9);
 document.getElementById('safe').onchange = e => stage.classList.toggle('safe', e.target.checked);
 if (Q.get('live') === '1') document.body.classList.add('live');
-if (Q.get('manual') === '1') window.__g = { game, city, dir, bots, makeUser, step, draw, renderer, scene };
+if (Q.get('manual') === '1') window.__g = { composer, camera, game, city, dir, bots, makeUser, step, draw, renderer, scene };

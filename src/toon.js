@@ -40,7 +40,7 @@ export function toyMaterial({ ground = false } = {}) {
           wp_=instanceMatrix*wp_; wn_=mat3(instanceMatrix)*wn_;
           vKeep=step(7.,aTint.r); if(aKind>.5&&aKind<1.5) vCol=aColor*(aTint-vec3(vKeep*8.,0.,0.));
         #endif
-        vW=(modelMatrix*wp_).xyz; vWN=normalize(mat3(modelMatrix)*wn_);`);
+        vW=(modelMatrix*wp_).xyz; vec3 wm_=mat3(modelMatrix)*wn_; vWN=wm_/max(length(wm_),1e-4);`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vCol; varying float vKind; varying vec3 vW; varying vec3 vWN; varying float vKeep;
@@ -86,11 +86,12 @@ export function toyMaterial({ ground = false } = {}) {
       .replace('#include <opaque_fragment>', `
         outgoingLight+=diffuseColor.rgb*glow*.9;
         ${ground ? '' : `
-        float fr=pow(1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.),3.);
+        float fr=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.); fr=fr*fr*fr;
         outgoingLight+=vec3(.75,.85,1.)*fr*.22*clamp(vWN.y+.6,0.,1.);
         // 掉进洞里逐渐没入黑暗
         outgoingLight=mix(outgoingLight,vec3(.035,.012,.09),smoothstep(-.2,-9.,vW.y));`}
         if(uRing.w>.5){ float q=distance(vW.xz,uRing.xy)-uRing.z; float o=smoothstep(-.2,.6,q); vec3 gc=vec3(dot(outgoingLight,vec3(.3,.59,.11))); outgoingLight=mix(outgoingLight,gc*vec3(.78,.42,1.15)+vec3(.05,.0,.1),o*.78); ${ground ? 'outgoingLight+=vec3(1.,.25,.8)*(1.-smoothstep(0.,1.6,abs(q)))*.8;' : ''} }
+        outgoingLight=min(max(outgoingLight,vec3(0.)),vec3(40.));
         #include <opaque_fragment>`);
   };
   return m;

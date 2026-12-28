@@ -70,6 +70,7 @@ export class Kit {
     const P = new Float32Array(n), N = new Float32Array(n), C = new Float32Array(n), K = new Float32Array(n / 3);
     let o = 0;
     for (const p of this.parts) {
+      for (let i = 0; i < p.n.length; i += 3) if (!(Math.hypot(p.n[i], p.n[i + 1], p.n[i + 2]) > 1e-3)) { p.n[i] = p.n[i + 2] = 0; p.n[i + 1] = 1; } // 零长度法线会让部分显卡算出 NaN
       P.set(p.p, o); N.set(p.n, o);
       for (let i = 0; i < p.p.length; i += 3) { C.set(p.c, o + i); K[(o + i) / 3] = p.k; }
       o += p.p.length;
