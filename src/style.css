@@ -22,7 +22,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .clock{font-size:1.9em;line-height:1;background:var(--ink);color:#ffd93b;padding:.34em .7em;border-radius:9em;font-variant-numeric:tabular-nums}
 .clock.last{background:#ff3f62;color:#fff;animation:beat .5s infinite alternate}
 @keyframes beat{to{transform:scale(1.12)}}
-.board{position:absolute;z-index:10;top:16%;right:4%;width:15em;font-size:.86em;padding:.45em .6em;border-radius:1.2em;background:rgb(255 250 240/.93);box-shadow:0 .22em 0 rgb(47 37 96/.28)}
+.board{position:absolute;z-index:10;top:17.4%;right:4%;width:15em;font-size:.86em;padding:.45em .6em;border-radius:1.2em;background:rgb(255 250 240/.93);box-shadow:0 .22em 0 rgb(47 37 96/.28)}
 .board h2{font-size:1.02em;font-weight:400;text-align:center;margin-bottom:.25em}
 .row{display:grid;grid-template-columns:1.2em 1.7em 1fr auto;gap:.42em;align-items:center;padding:.14em 0;line-height:1.2}
 .row b{font-weight:400;font-size:1.15em;text-align:center;color:#8f88bb}.row:nth-child(2) b{color:#f09a00}
@@ -83,3 +83,6 @@ aside button{font:inherit;min-height:46px;border:0;border-radius:12px;background
 .c1{color:#ffe14d}.c2{color:#ffab2e}.c3{color:#ff6fae}.c4 b{animation:bump .32s cubic-bezier(.2,1.8,.4,1),rain 1s linear infinite;color:#ff5a5a}@keyframes rain{to{filter:hue-rotate(360deg)}}
 .flash{position:absolute;inset:0;z-index:9;background:radial-gradient(circle at 50% 50%,#ffffff00 20%,var(--f,#ffe14d) 130%);animation:flash .7s ease-out both}.f2{--f:#ffab2e}.f3{--f:#ff4fa0}.f4{--f:#8f5bff}@keyframes flash{0%{opacity:0}18%{opacity:.95}100%{opacity:0}}
 .tag em.fast::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,#fff0 0 .5em,#ffffff40 .5em 1em);background-size:200% 100%;animation:go .5s linear infinite}@keyframes go{from{background-position:0 0}to{background-position:1.1034em 0}}
+.clock{display:grid;justify-items:center;margin-bottom:-.3em;padding:.18em .6em .2em;border-radius:.6em}.clock small{font-size:.46em;color:#fff;line-height:1.15}.clock b{font-weight:400;line-height:1}
+.alert{position:absolute;z-index:14;left:50%;top:42%;width:max-content;padding:.3em 1em;border-radius:9em;font-size:2em;color:#fff;background:#a02cff;border:.13em solid #fff;animation:splash 2.6s both}.alert.final{background:#ff3057}
+.tag.suck{background:#ff3057}.tag.suck>span::after{content:" !";color:#ffe14d}

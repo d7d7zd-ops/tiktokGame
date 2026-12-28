@@ -90,6 +90,13 @@ export class Stage {
   }
   // 戴在头上的道具
   wear(city, h, type, life, fn, s = 1) { const p = city.prop(type, 0, 0); city.props.splice(city.props.indexOf(p), 1); const m = p.mesh; m.matrixAutoUpdate = true; m.castShadow = true; h.hat++; const e = this.anim(m, life, (u, dt, o) => { m.position.set(0, 0.42, -1.05); m.scale.setScalar(s); fn?.(u, dt, o); }, h.face);  e.off = () => { if (!e.gone) { e.gone = true; h.hat--; } }; return e; }
+  // 吸体型：从小洞流向大洞的彩色漏斗流，小洞挣脱或被吞即消失
+  funnel(b) {
+    const o = this.mesh(G.funnel ||= new THREE.PlaneGeometry(1, 1, 8, 20).translate(0, 0.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, uniforms: { A: { value: new THREE.Vector4() }, B: { value: new THREE.Vector4() }, t: { value: 0 }, c: { value: new THREE.Color(b.color) } },
+      vertexShader: 'uniform vec4 A,B; uniform float t; varying vec2 v; void main(){ v=uv; float u=uv.y; vec2 d=B.xz-A.xz; vec2 n=normalize(vec2(-d.y,d.x)+1e-4); float w=mix(A.w,B.w,u)*(1.-.45*sin(u*3.1416))+sin(u*14.-t*16.)*.12*A.w; vec2 p=mix(A.xz,B.xz,u)+n*(uv.x-.5)*2.*w; gl_Position=projectionMatrix*viewMatrix*vec4(p.x,1.2+sin(u*3.1416)*A.w*.7,p.y,1.); }',
+      fragmentShader: 'uniform float t; uniform vec3 c; varying vec2 v; void main(){ float s=smoothstep(.3,.36,fract(v.x*4.+sin(v.y*7.-t*9.)*.35))*smoothstep(.0,.25,fract(v.y*2.5-t*3.6)); vec3 k=mix(c,vec3(1.),s*.75); float e=smoothstep(0.,.1,v.x)*smoothstep(1.,.9,v.x)*smoothstep(0.,.12,v.y)*smoothstep(1.,.8,v.y); gl_FragColor=vec4(k,e*(.55+.4*s)); \n#include <colorspace_fragment>\n }' }));
+    o.frustumCulled = false; o.renderOrder = 5; return this.anim(o, 1e9, (u, dt) => { const a = b.by; if (!a || b.dead) return true; const m = o.material.uniforms; m.t.value += dt; m.A.value.set(b.x, 0, b.z, b.r * 0.95); m.B.value.set(a.x, 0, a.z, a.r * 0.35); });
+  }
   clear() { for (const e of this.list) this.kill(e); this.list = []; }
 }
 export { basic, toy, G as STAGE_GEO };

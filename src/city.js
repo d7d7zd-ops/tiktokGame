@@ -21,7 +21,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Qua
 export class City {
   constructor(scene, seed = 7) { this.parties = [];
     this.scene = scene; this.rand = rng(seed); this.items = []; this.cars = []; this.peds = []; this.byType = {}; this.t = 0;
-    this.buildGround(); this.layout(); this.traffic(); this.decor(); this.instantiate();
+    this.buildGround(); this.layout(); this.traffic(); this.extra(); this.decor(); this.instantiate();
   }
   add(type, x, z, rot = 0, o = {}) {
     const T = TYPES[type];
@@ -115,6 +115,20 @@ export class City {
       const t = pick(['palm', 'palm', 'parasol', 'lounger', 'lounger', 'bush', 'person2']);
       if (this.items.some(o => Math.abs(o.x - x) < o.r + 1.6 && Math.abs(o.z - z) < o.r + 1.6)) continue;
       const b = this.add(t, x, z, t === 'lounger' ? (Math.abs(x) > Math.abs(z) ? (x > 0 ? PI / 2 : -PI / 2) : (z > 0 ? 0 : PI)) : R() * 6, { y: -0.06, s: 0.9 + R() * 0.3 }); if (t === 'person2') { Object.assign(b, { stay: 1, sp: 1.5, ph: R() * 9 }); this.addPed(b); }
+    }
+  }
+
+  // 加料：马路上成排的糖豆，街区空档里塞满新玩意
+  extra() {
+    const R = this.rand, C = ['#ff5f8f', '#ffc52e', '#3fc7a0', '#4a9bff', '#b58cff', '#ff9447'], grid = new Map(), key = (x, z) => (Math.floor(x / 8) + 50) * 200 + Math.floor(z / 8) + 50; for (const o of this.items) { const k = key(o.x, o.z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(o); }
+    const free = (x, z, r) => { const n = Math.ceil((r + 9) / 8); for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) for (const o of grid.get(key(x + i * 8, z + j * 8)) || []) if (!o.person && o.v === undefined && Math.hypot(o.x - x, o.z - z) < o.r * 1.12 + r) return false; return true; };
+    const put = (t, x, z, rot, o) => { const it = this.add(t, x, z, rot, o), k = key(x, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(it); return it; };
+    for (let a = 0; a <= N; a++) for (let b = 0; b < N; b++) for (const v of [0, 1]) { const tint = C[(a * 2 + b * 3 + v) % 6]; for (let i = 0; i < 9; i++) { const u = bc(b) - 14 + i * 3.5, w = rc(a); put('candy', v ? u : w, v ? w : u, 0, { y: 0.35, tint }); } }
+    const small = ['crate', 'melon', 'bike', 'booth', 'gumball', 'crate', 'melon'], big = ['teddy', 'dino', 'rocket', 'teddy', 'dino'];
+    for (let q = 0, n = 0; q < 900 && n < 8; q++) { const s = n % 2 ? -1 : 1, u = (R() - 0.5) * 2 * (HALF - 20), d = s * (HALF + 11), [x, z] = n % 4 < 2 ? [u, d] : [d, u]; if (free(x, z, 4.4)) { put('castle', x, z, n % 4 < 2 ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2, { y: -0.06 }); n++; } }
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      for (let q = 0, n = 0; q < 60 && n < 2; q++) { const t = big[R() * big.length | 0], r = TYPES[t].r, L = 13.6 - r * 0.6, x = bc(i) + (R() - 0.5) * 2 * L, z = bc(j) + (R() - 0.5) * 2 * L; if (free(x, z, r + 0.3)) { put(t, x, z, (R() * 4 | 0) * Math.PI / 2); n++; } }
+      for (let q = 0, n = 0; q < 90 && n < 13; q++) { const t = small[R() * small.length | 0], r = TYPES[t].r, x = bc(i) + (R() - 0.5) * 32, z = bc(j) + (R() - 0.5) * 32; if (free(x, z, r + 0.15)) { put(t, x, z, R() * 6.28, { s: 0.9 + R() * 0.3 }); n++; } }
     }
   }
 
@@ -223,7 +237,7 @@ export class City {
   /* 被黑洞吃掉 */
   eat(it, hole) { if (it.dn) this.still(it); it.x += it.ox2 || 0; it.z += it.oz2 || 0; it.ox2 = it.oz2 = 0; it.state = FALL; it.t = 0; it.vy = 0; it.hole = hole; it.ox = it.x - hole.x; it.oz = it.z - hole.z; it.rad = hole.r; it.quick = !!hole.giant; it.ang = Math.atan2(it.oz, it.ox); it.spin = (Math.random() - 0.5) * 3; it.drop = (it.drop || 0) - (it.lift || 0); it.lift = 0; if (it.linked) for (const l of it.linked) { l.state = GONE; } }
   regrow(it) { it.big = 1; it.ox2 = it.oz2 = it.lift = 0; it.state = POP; it.t = 0; it.x = it.hx; it.z = it.hz; it.rot = it.hrot; it.tiltX = it.tiltZ = 0; it.drop = 0; it.dirty = true; if (this.cars.includes(it)) { if (it.turn) [it.dx, it.dz] = it.turn; this.seg(it); it.u = Math.random() * it.len; it.v = 0; } if (it.linked) for (const l of it.linked) { l.state = POP; l.t = 0; l.dirty = true; } }
-  reset() { for (const it of this.items) if (it.state !== IDLE && !it.parent) this.regrow(it); }
+  reset() { for (const it of this.items) if (!it.parent && (it.state !== IDLE || (it.v === undefined && !it.person && !it.ph && (it.x !== it.hx || it.z !== it.hz)))) this.regrow(it); }
 
   update(dt, holes) {
     this.t += dt; U.uTime.value += dt; this.parties = holes.filter(h => !h.dead && h.party).map(h => h.party);
@@ -249,7 +263,7 @@ export class City {
     it.t += dt; const h = it.hole, big = Math.min(1, it.h / 14);
     it.vy += dt * (34 - big * 14) * (it.t < 0.12 + big * 0.25 ? 0.25 : 1); it.drop += it.vy * dt; const k = Math.exp(-it.t * 2.6); const lim = Math.max(0, it.rad - it.r * 0.8); const d = Math.min(Math.hypot(it.ox, it.oz), lim + 3 * k) * k;
     it.x = h.x + Math.cos(it.ang) * d; it.z = h.z + Math.sin(it.ang) * d; const tl = Math.min(1.25 - big * 0.65, it.t * (1.9 - big)); it.tiltX = -Math.sin(it.ang) * tl; it.tiltZ = Math.cos(it.ang) * tl; it.rot += it.spin * dt; it.sx = it.sy = (1 - Math.min(0.45, it.t * 0.35)) * (it.big || 1); it.dirty = true;
-    if (it.drop > it.h + it.rad * 1.9 + 2 || it.t > 3) { it.state = GONE; it.t = it.quick ? TUNE.SUPER.regrow * (0.8 + Math.random() * 0.5) : 24 + Math.random() * 12; }
+    if (it.drop > it.h + it.rad * 1.9 + 2 || it.t > 3) { it.state = GONE; it.t = it.quick ? TUNE.SUPER.regrow * (0.8 + Math.random() * 0.5) : (it.type === 'candy' ? 8 : it.r < 1.2 ? 12 : 22) + Math.random() * 10; }
   }
   compose(it) {
     _q.setFromEuler(_e.set(it.tiltX, 0, it.tiltZ, 'YXZ')); _q2.setFromAxisAngle(_ax.set(0, 1, 0), it.rot); _q.multiply(_q2);

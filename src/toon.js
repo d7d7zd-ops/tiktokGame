@@ -6,6 +6,7 @@ export const HOLE_STENCIL = 1;
 // 所有材质共享的 uniform
 export const U = {
   uTime: { value: 0 },
+  uRing: { value: new THREE.Vector4(0, 0, 400, 0) }, // 安全区 圆心 xz、半径、是否启用
   uFocus: { value: new THREE.Vector4(0, 0, 0, 0) }, // 屏幕像素 xy、像素半径、视线深度：镜头目标前方的高楼会被打孔透视
 };
 
@@ -43,7 +44,7 @@ export function toyMaterial({ ground = false } = {}) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vCol; varying float vKind; varying vec3 vW; varying vec3 vWN; varying float vKeep;
-        uniform float uTime; uniform vec4 uFocus; ${NOISE}
+        uniform float uTime; uniform vec4 uFocus,uRing; ${NOISE}
         float bayer(vec2 p){ ivec2 q=ivec2(mod(p,4.)); int i=q.x+q.y*4;
           int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); return (float(m[i])+.5)/16.; }`)
       .replace('#include <clipping_planes_fragment>', ground ? '' : `
@@ -89,6 +90,7 @@ export function toyMaterial({ ground = false } = {}) {
         outgoingLight+=vec3(.75,.85,1.)*fr*.22*clamp(vWN.y+.6,0.,1.);
         // 掉进洞里逐渐没入黑暗
         outgoingLight=mix(outgoingLight,vec3(.035,.012,.09),smoothstep(-.2,-9.,vW.y));`}
+        if(uRing.w>.5){ float q=distance(vW.xz,uRing.xy)-uRing.z; float o=smoothstep(-.2,.6,q); vec3 gc=vec3(dot(outgoingLight,vec3(.3,.59,.11))); outgoingLight=mix(outgoingLight,gc*vec3(.78,.42,1.15)+vec3(.05,.0,.1),o*.78); ${ground ? 'outgoingLight+=vec3(1.,.25,.8)*(1.-smoothstep(0.,1.6,abs(q)))*.8;' : ''} }
         #include <opaque_fragment>`);
   };
   return m;
@@ -100,7 +102,7 @@ export function seaMaterial(half, radius) {
     uniforms: { ...U, uHalf: { value: half }, uR: { value: radius }, uFog: { value: new THREE.Color('#bfe9f5') } },
     vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
     fragmentShader: /* glsl */`
-      varying vec3 vW; uniform float uTime,uHalf,uR; uniform vec3 uFog; ${NOISE}
+      varying vec3 vW; uniform float uTime,uHalf,uR; uniform vec4 uRing; uniform vec3 uFog; ${NOISE}
       float sd(vec2 p){ vec2 q=abs(p)-uHalf+uR; return length(max(q,0.))+min(max(q.x,q.y),0.)-uR; }
       void main(){
         float d=sd(vW.xz); float n=vnoise(vW.xz*.09+uTime*.12);
@@ -113,6 +115,7 @@ export function seaMaterial(half, radius) {
         c=mix(c,vec3(.75,1.,.98),(smoothstep(w2-.5,w2-.2,e)-smoothstep(w2+.1,w2+.5,e))*.65);
         float s=vnoise(vW.xz*vec2(.12,.3)+vec2(uTime*.25,0.))+.5*vnoise(vW.xz*vec2(.3,.6)-uTime*.2);
         c+=vec3(.10,.14,.13)*(smoothstep(1.02,1.05,s)-smoothstep(1.13,1.16,s))*smoothstep(8.,14.,e);
+        if(uRing.w>.5) c=mix(c,vec3(dot(c,vec3(.3,.59,.11)))*vec3(.7,.45,1.1),smoothstep(0.,1.,distance(vW.xz,uRing.xy)-uRing.z)*.7);
         float dist=distance(cameraPosition,vW);
         gl_FragColor=vec4(mix(c,uFog,smoothstep(260.,800.,dist)),1.);
       }`,

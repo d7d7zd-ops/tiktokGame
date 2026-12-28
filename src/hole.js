@@ -52,7 +52,7 @@ let uid = 0;
 export class Hole {
   constructor(scene, user, color) {
     this.id = ++uid; this.user = user; this.color = color; this.scene = scene;
-    this.x = this.z = 0; this.vx = this.vz = 0; this.score = 0; this.r = 0.01; this.tr = 1.5; this.dead = false; this.think = 0; this.chomp = 0; this.blink = 2 + Math.random() * 3; this.born = 0; this.goal = null; this.sink = 0; this.lx = 0; this.lz = 1; this.kills = 0; this.y = 0; this.flash = 0; this.mood = ''; this.look = null; this.up = [0, 0]; this.sq = { x: 1, z: 1 }; this.sqT = { x: 1, z: 1 }; this.fat = 0; this.ring = 0; this.hat = 0; this.assists = 0; this.air = false; this.giant = this.lens = 0; this.boost = 1; this.speed = 1; this.eaten = 0; this.dye = '';
+    this.x = this.z = 0; this.vx = this.vz = 0; this.score = 0; this.r = 0.01; this.tr = 1.5; this.dead = false; this.think = 0; this.chomp = 0; this.blink = 2 + Math.random() * 3; this.born = 0; this.goal = null; this.sink = 0; this.lx = 0; this.lz = 1; this.kills = 0; this.y = 0; this.flash = 0; this.mood = ''; this.look = null; this.up = [0, 0]; this.sq = { x: 1, z: 1 }; this.sqT = { x: 1, z: 1 }; this.fat = 0; this.ring = 0; this.hat = 0; this.assists = 0; this.air = false; this.giant = this.lens = 0; this.hp = 1; this.sucked = this.esc = 0; this.by = null; this.boost = 1; this.speed = 1; this.eaten = 0; this.dye = '';
     const g = this.group = new THREE.Group(), c = new THREE.Color(color), uni = { uC: { value: c }, uTime: U.uTime };
     const M = (geo, mat, p = g) => { const m = new THREE.Mesh(geo, mat); p.add(m); return m; };
     this.mask = M(G.disc, maskMat); this.mask.renderOrder = -10; this.mask.position.y = 0.12;
@@ -86,17 +86,17 @@ export class Hole {
   gain(p) { this.score += p; this.tr = Math.min(MAX, Hole.radius(this.score)); this.chomp = Math.min(1, this.chomp + 0.25 + p / 120); }
   // yaw：镜头方位角，脸始终朝向观众
   update(dt, yaw, leader, t) {
-    this.born += dt; const pop = this.dead ? 0 : this.giant || Math.min(Math.max(BIG, this.tr), this.tr * this.boost); this.r += (pop - this.r) * (1 - Math.exp(-dt * (this.dead ? 5 : 4))); this.chomp = Math.max(0, this.chomp - dt * 2.6);
+    this.born += dt; const pop = this.dead ? 0 : (0.45 + 0.55 * this.hp) * (this.giant || Math.min(Math.max(BIG, this.tr), this.tr * this.boost)); this.r += (pop - this.r) * (1 - Math.exp(-dt * (this.dead ? 5 : 4))); this.chomp = Math.max(0, this.chomp - dt * 2.6);
     const g = this.group, q = Math.sin(this.chomp * 9) * this.chomp * 0.09; for (const a of ['x', 'z']) this.sq[a] += (this.sqT[a] - this.sq[a]) * (1 - Math.exp(-dt * 11)); g.position.set(this.x, this.y + 0.02 - this.sink, this.z); g.scale.set(this.r * this.sq.x, this.r, this.r * this.sq.z); this.flash = Math.max(0, this.flash - dt); this.lipMat.emissiveIntensity = 0.16 + (this.flash > 0 ? 0.55 + 0.35 * Math.sin(t * 16) : 0); this.dyeLip(t); this.ring = Math.max(0, this.ring - dt); this.stripes.visible = this.ring > 0;
     this.mask.position.y = 0.12 / Math.max(this.r, 0.1); const D = 1.75; this.wall.scale.y = D; this.floor.position.y = -D; this.floor.scale.setScalar(0.81);
     this.lip.scale.set(1 + q * 0.5, 1 + q * 4 + Math.sin(t * 3 + this.id) * 0.06 + this.fat + (this.ring > 0 ? 0.7 : 0), 1 + q * 0.5);
-    this.face.rotation.y = yaw; this.face.position.y = q * 0.8 + Math.sin(t * 3 + this.id) * 0.012;
+    if (this.by) { this.lip.scale.y += 0.5; this.group.scale.x *= 1 + Math.sin(t * 34) * 0.13; this.group.scale.z *= 1 - Math.sin(t * 34) * 0.13; } this.face.rotation.y = yaw; this.face.position.y = q * 0.8 + Math.sin(t * 3 + this.id) * 0.012;
     // 视线：往目标方向看（转到脸的局部空间）
     if (this.look) { const x = this.look.x - this.x, z = this.look.z - this.z, l = Math.hypot(x, z) || 1, k = Math.min(1, dt * 14); this.lx += (x / l - this.lx) * k; this.lz += (z / l - this.lz) * k; }
     const sp = Math.hypot(this.vx, this.vz); if (sp > 0.3 && !this.look) { this.lx += (this.vx / sp - this.lx) * Math.min(1, dt * 5); this.lz += (this.vz / sp - this.lz) * Math.min(1, dt * 5); }
     const c = Math.cos(yaw), s = Math.sin(yaw), fx = this.lx * c - this.lz * s, fz = this.lx * s + this.lz * c;
     this.blink -= dt; if (this.blink < -0.14) this.blink = 1.5 + Math.random() * 4; const bl = this.blink < 0 ? 1 : 0;
-    this.glee = Math.max(0, (this.glee || 0) - dt); const md = this.mood || (this.glee > 0 ? 'star' : '');
+    this.glee = Math.max(0, (this.glee || 0) - dt); const md = this.mood || (this.by ? 'dizzy' : this.glee > 0 ? 'star' : '');
     this.eyes.forEach(({ pu, lid, e, star, heart }, i) => { pu.rotation.set(-0.55 + fz * 0.42, fx * 0.62, 0, 'YXZ'); lid.rotation.x = bl ? 0.75 : -0.62 + this.chomp * 0.35 + (this.hunting ? 0.2 : 0); lid.rotation.z = (i ? 1 : -1) * (this.hunting ? 0.3 : -0.06); const k = (1 + this.chomp * 0.12) * (md === 'wide' ? 1.22 : md === 'in' ? 0.72 : 1) * (this.odd ? (i ? 1.25 : 0.8) : 1); e.scale.set(k, k * (1 - bl * 0.1), k);
       e.position.y += (0.25 + this.up[i] - e.position.y) * Math.min(1, dt * 16); star.visible = md === 'star'; heart.visible = md === 'love'; if (md === 'love') heart.scale.setScalar(0.17 * (1 + 0.16 * Math.sin(t * 9))); pu.visible = md !== 'star' && md !== 'love'; if (md === 'star') star.rotation.z = t * 2;
       if (md === 'cross') pu.rotation.set(-0.15, i ? -0.62 : 0.62, 0, 'YXZ'); else if (md === 'uneven') pu.rotation.set(-0.2, Math.sin(t * 5 + i * 2.4) * 0.7, 0, 'YXZ'); else if (md === 'dizzy') pu.rotation.set(Math.sin(t * 13 + i * 3) * 0.6, Math.cos(t * 13 + i * 3) * 0.6, 0, 'YXZ'); else if (md === 'back') pu.rotation.set(-0.95, 0, 0, 'YXZ');

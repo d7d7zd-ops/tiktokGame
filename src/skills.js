@@ -31,7 +31,7 @@ export class Skills {
   gift(ev) {
     if (ev.id != null) { if (this.seen.has(ev.id)) return; this.seen.add(ev.id); if (this.seen.size > 5000) this.seen.delete(this.seen.values().next().value); }
     const key = giftKey(ev.gift), n = clamp(Math.floor(+ev.count || 1), 1, 99); if (!key) { this.emit('unmapped', { user: ev.user, gift: ev.gift }); return; }
-    const h = this.g.find(ev.user.id);
+    const h = this.g.find(ev.user.id) || (this.g.phase === 'play' ? this.g.join(ev.user) : null); // 没有黑洞：送礼直接进场或复活
     if (!h || this.g.phase !== 'play') { this.stash(ev.user, key, n); this.say(ev.user, h || this.g.phase !== 'play' ? 'giftNext' : 'giftJoin', key); return; }
     if (this.g.time < this.dur(key) + 0.5) { this.stash(ev.user, key, n); this.say(ev.user, 'giftNext', key); return; }
     this.queue(h, key, n); this.got(h, key, n);
@@ -114,7 +114,7 @@ export class Skills {
     this.stage.wave(h, R, h.r, 0.5, h.color); this.sfx('inhale', h); h.chomp = 1; if (best) this.pull(h, best, 0.45); else this.say(h.user, 'noTarget', 'any');
   }
   // 预留 → 飞向洞口 → 落口结算
-  pull(h, it, T0, lift = 1.2) { this.city.hold(it); const x = it.x, z = it.z, y0 = it.lift || 0, s = this.S(h); let t = 0; const job = { it, step: dt => { t += dt; const u = Math.min(1, t / T0), e = u * u; it.x = x + (h.x - x) * e * 0.9; it.z = z + (h.z - z) * e * 0.9; it.lift = y0 * (1 - e) + Math.sin(u * 3.14) * lift; const a = Math.atan2(z - h.z, x - h.x); it.tiltX = -Math.sin(a) * u * 0.8; it.tiltZ = Math.cos(a) * u * 0.8; it.dirty = true; if (u >= 1) { it.lift = 0; this.g.swallow(h, it); return true; } } }; (s.jobs ||= []).push(job); return job; }
+  pull(h, it, T0, lift = 1.2) { this.city.hold(it); const x = it.x, z = it.z, y0 = it.lift || 0, s = this.S(h); let t = 0; const job = { it, step: dt => { t += dt; const u = Math.min(1, t / T0), e = u * u; it.x = x + (h.x - x) * e * 0.9; it.z = z + (h.z - z) * e * 0.9; it.lift = y0 * (1 - e) + Math.sin(u * 3.14) * lift; const a = Math.atan2(z - h.z, x - h.x); it.tiltX = -Math.sin(a) * u * 0.8; it.tiltZ = Math.cos(a) * u * 0.8; it.dirty = true; if (u >= 1) { it.lift = 0; this.g.swallow(h, it, h.combo ?? 1); return true; } } }; (s.jobs ||= []).push(job); return job; }
 
   /* ---------- 挑战：差一口 / 蛇吞象 ---------- */
   canOpen(h, it) { return !h.armor && !it.linked && it.pts >= T.FREE_MIN_PTS && it.state === IDLE && it.r * NEED > h.r && it.r * NEED <= h.r * T.FREE && !this.S(h).ch && !h.ctl && !h.stuck && !this.peek(h.user.id, 'open') && this.g.time > this.win + 1; }
@@ -142,7 +142,7 @@ export class Skills {
       const sq = c.t < 0.35 ? 0.86 : 1 + (fit - 1) * e; h.sqT.x = sq * (1 + Math.sin(a) * 0.02 * e); h.sqT.z = sq * (1 - Math.sin(a) * 0.02 * e); h.fat = c.t < 0.35 ? -0.3 : 0.25 * e;
       if (u >= 1 && c.phase === 'in') { c.phase = 'wait'; c.w = 0; h.mood = 'uneven'; h.chomp = 1; this.sfx('gulp', h); if (fount) c.jets = this.jets(h); }
       if (c.phase === 'wait') { const p = 0.32 + (it.h > 6 ? 0.2 : 0); h.up = [p + Math.sin(a * 1.3) * 0.09, p + Math.sin(a * 1.3 + 2.4) * 0.09]; if (fount && Math.random() < dt * 14) this.spray(h, it, 1); }
-      if (c.won && c.t > 1.1) { c.phase = 'ok'; c.e = 0; it.lift = 0; h.mood = 'wide'; this.sfx('swallow', h); this.stage.kill(c.jets); this.g.swallow(h, it); it.spin = 5.2; this.emit('chWin', { ch: c }); }
+      if (c.won && c.t > 1.1) { c.phase = 'ok'; c.e = 0; it.lift = 0; h.mood = 'wide'; this.sfx('swallow', h); this.stage.kill(c.jets); this.g.swallow(h, it, h.combo ?? 1); it.spin = 5.2; this.emit('chWin', { ch: c }); }
       else if (c.left <= 0) { c.phase = 'fail'; c.e = 0; it.lift = 0; h.mood = 'shut'; h.ring = 1.3; this.stage.kill(c.jets); this.sfx('splash', h); c.fx = it.x; c.fz = it.z; c.d0 = it.drop; for (let i = 0; i < 26; i++) this.spray(h, it, 1.8, fount ? null : [1, 0.93, 0.86]); this.emit('chFail', { ch: c }); }
       return;
     }
@@ -315,7 +315,7 @@ export class Skills {
     const Q = T.SUPER, C = 1.8, a = { t: 0, sup: true, fly: [], plan: 0, r0: h.r, wv: 0, k: 0 }; this.sfx('charge', h); h.dye = 'cosmic';
     const L = EDGE - 3, cell = k => -HALF + ROAD + BLOCK / 2 + k * PITCH;
     // 去剩余食物最多、又不用急转弯的街区
-    const plan = () => { const sum = new Float32Array(N * N), id = v => clamp(Math.round((v - cell(0)) / PITCH), 0, N - 1); for (const it of this.city.items) if (it.pts && this.edible(h, it)) sum[id(it.x) * N + id(it.z)] += it.pts; let bs = -1; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = cell(i), z = cell(j), dx = x - h.x, dz = z - h.z, d = hyp(dx, dz) || 1; if (d < 16) continue; const s = (sum[i * N + j] + 5) / (d + 40) * (1.4 + (dx * Math.cos(a.dir) + dz * Math.sin(a.dir)) / d); if (s > bs) { bs = s; a.goal = [x, z]; } } a.plan = 1.4; };
+    const plan = () => { const sum = new Float32Array(N * N), id = v => clamp(Math.round((v - cell(0)) / PITCH), 0, N - 1); for (const it of this.city.items) if (it.pts && this.edible(h, it) && this.g.zone.inside(it.x, it.z) > 0) sum[id(it.x) * N + id(it.z)] += it.pts; let bs = -1; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = cell(i), z = cell(j), dx = x - h.x, dz = z - h.z, d = hyp(dx, dz) || 1; if (d < 16) continue; const s = (sum[i * N + j] + 5) / (d + 40) * (1.4 + (dx * Math.cos(a.dir) + dz * Math.sin(a.dir)) / d); if (s > bs) { bs = s; a.goal = [x, z]; } } a.plan = 1.4; };
     a.dir = Math.atan2(h.lz, h.lx);
     const vortex = dt => {
       if (this.king(h)) { const R = h.r * Q.pull; let k = 3; for (const [it, d] of this.near(h, R)) { if (a.fly.length >= Q.flying || !k) break; if (it.linked || d < h.r * 0.8 || !this.edible(h, it)) continue; k--; this.city.hold(it); a.fly.push({ it, t: 0, T: 0.65 + Math.random() * 0.35, x: it.x, z: it.z, d, an: Math.atan2(it.z - h.z, it.x - h.x), sp: (Math.random() - 0.5) * 9 }); } }
@@ -392,7 +392,7 @@ export class Skills {
   clear(h, out) {
     const s = h.sk; if (!s) return; for (const j of s.jobs || []) { if (j.it) this.city.release(j.it); j.off?.(); } s.jobs = []; if (s.go) this.city.release(s.go.it); s.go = null;
     if (s.ch) { const c = s.ch; if (c.phase !== 'ok' && !c.freed) { c.it.lift = 0; this.city.release(c.it); } this.endCh(c); }
-    for (const l in s.on) { s.on[l]?.cancel(); s.on[l] = null; } if (s.q.length && out) this.say(h.user, 'giftJoin', s.q[0].key); for (const e of s.q) this.stash(h.user, e.key, e.n); s.q = []; for (const b of s.bufs || []) this.stage.kill(b.aura); s.bufs = []; s.rec = null; h.boost = h.speed = 1; h.dye = ''; h.armor = false; this.free(h); h.busy = false; h.lock = null;
+    for (const l in s.on) { s.on[l]?.cancel(); s.on[l] = null; } for (const e of s.q) this.stash(h.user, e.key, e.n); s.q = []; for (const b of s.bufs || []) this.stage.kill(b.aura); s.bufs = []; s.rec = null; h.boost = h.speed = 1; h.dye = ''; h.armor = false; this.free(h); h.busy = false; h.lock = null;
   }
   // 终场：未落口的全部释放，未执行的礼物留到下一局
   endRound() {

@@ -39,6 +39,9 @@ const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'challenge') dir.want({ type: 'follow', hole: d.ch.h, tag: 'player' }, d.ch.left + 3, d.ch.kind === 'gift' || d.ch.h.user.demo === false ? 4 : 2);
   if (type === 'chWin' && d.ch.h === dir.focus) dir.shake = 0.7;
   if (type !== 'eat' || d.hole === dir.focus) hud.on(type, d);
+  if (type === 'zone') { sfx.play('alarm'); if (d.type === 'shrink') dir.want({ type: 'wide' }, 4, 3); }
+  if (type === 'drain') sfx.play('slurp', d.victim);
+  if (type === 'revive' && d.hole.user.demo === false) dir.want({ type: 'follow', hole: d.hole, tag: 'player', close: true }, 7, 3);
   if (type === 'join' || type === 'again') { const demo = d.hole.user.demo !== false; dir.want({ type: 'follow', hole: d.hole, tag: 'fresh', close: true }, 7, demo ? 1 : 3); }
   if (type === 'eat') { hud.pop(d.hole, Math.round(d.pts)); if (d.hole === dir.focus && d.item.pts >= 90) dir.shake = d.hole.giant ? Math.max(dir.shake, 0.42) : Math.min(1, 0.4 + d.item.pts / 320); }
   if (type === 'kill') { if (d.hole === dir.focus || d.victim === dir.focus) dir.shake = 0.8; if (d.victim.score > 60) dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 7, 2); }
