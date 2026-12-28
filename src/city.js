@@ -179,19 +179,27 @@ export class City {
   }
   movePed(p, dt, holes) {
     const u = p.brolly;
-    if (!p.leap) for (const h of holes) if (!h.dead && Math.hypot(p.x - h.x, p.z - h.z) < h.r * 1.15 + 0.9) { const [x, z] = this.safeSpot(p, h, holes), d = Math.hypot(x - p.x, z - p.z); p.leap = { x0: p.x, z0: p.z, x, z, t: 0, T: 0.7 + d * 0.035, H: 3 + d * 0.22 }; p.rot = Math.atan2(x - p.x, z - p.z); u.state = IDLE; break; }
+    if (!p.leap) for (const h of holes) if (!h.dead && Math.hypot(p.x - h.x, p.z - h.z) < h.r * 1.15 + 0.9) { const [x, z] = this.safeSpot(p, h, holes), d = Math.hypot(x - p.x, z - p.z); p.leap = { x0: p.x, z0: p.z, x, z, t: 0, T: 0.7 + d * 0.035, H: 3 + d * 0.22 }; u.state = IDLE; break; }
     if (p.leap) {
-      const l = p.leap; l.t = Math.min(1, l.t + dt / l.T); p.x = l.x0 + (l.x - l.x0) * l.t; p.z = l.z0 + (l.z - l.z0) * l.t; p.hop = 4 * l.H * l.t * (1 - l.t) + 0.12; p.tiltZ = Math.sin(this.t * 9) * 0.12; p.dirty = true;
+      const l = p.leap; l.t = Math.min(1, l.t + dt / l.T); { let dr = Math.atan2(l.x - l.x0, l.z - l.z0) - p.rot; p.rot += Math.atan2(Math.sin(dr), Math.cos(dr)) * Math.min(1, dt * 12); } p.x = l.x0 + (l.x - l.x0) * l.t; p.z = l.z0 + (l.z - l.z0) * l.t; p.hop = 4 * l.H * l.t * (1 - l.t) + 0.12; p.tiltZ = Math.sin(this.t * 9) * 0.12; p.dirty = true;
       u.x = p.x; u.z = p.z; u.y = p.y; u.hop = p.hop; u.rot = p.rot; u.tiltZ = p.tiltZ; u.sx = u.sy = Math.min(1, l.t * 7, 0.1 + (1 - l.t) * 6); u.dirty = true;
-      if (l.t >= 1) { p.leap = null; u.state = GONE; } return;
+      if (l.t >= 1) { p.leap = null; p.vx = p.vz = 0; p.panic = 0; u.state = GONE; } return;
     }
     const pa = this.parties.length && this.dancer(p.x, p.z); if (pa && holes.every(h => h.dead || Math.hypot(p.x - h.x, p.z - h.z) > h.r + 5)) { const w = Math.sin(pa.ph * Math.PI + p.ph * 0.2); p.hop = Math.abs(w) * (0.5 + pa.heat * 0.9); p.tiltZ = w * 0.25; p.rot += dt * (p.sp > 1.7 ? 5 : -5) * pa.heat; p.dirty = true; return; }
-    let ax = 0, az = 0; for (const h of holes) { if (h.dead) continue; const x = p.x - h.x, z = p.z - h.z, d = Math.hypot(x, z), rr = h.r + 5; if (d < rr && d > 0.01) { ax += x / d * (1 - d / rr); az += z / d * (1 - d / rr); } }
-    let sp = p.sp; const l = Math.hypot(ax, az);
-    if (l > 0.02) { ax /= l; az /= l; sp = 4.4; p.panic = 1; }
-    else { p.panic = 0; const C = p.stay ? 0 : [[1, 1], [-1, 1], [-1, -1], [1, -1]][p.corner], gx = p.stay ? p.hx : p.cx + C[0] * 15.7, gz = p.stay ? p.hz : p.cz + C[1] * 15.7, x = gx - p.x, z = gz - p.z, d = Math.hypot(x, z); if (p.stay && d < 0.6) { p.hop = p.tiltZ = 0; p.dirty = true; return; } if (d < 0.6) p.corner = (p.corner + p.dir + 4) % 4; ax = x / (d || 1); az = z / (d || 1); }
-    p.x += ax * sp * dt; p.z += az * sp * dt; let dr = Math.atan2(ax, az) - p.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.rot += dr * Math.min(1, dt * 9);
-    const f = this.t * (p.panic ? 17 : 8) + p.ph; p.hop = Math.abs(Math.sin(f)) * (p.panic ? 0.4 : 0.12); p.tiltZ = Math.sin(f) * (p.panic ? 0.22 : 0.09); p.dirty = true;
+    // 受惊与恢复用两个半径（滞回），速度带惯性，步伐相位累加：避免在边界上来回抽搐
+    let ax = 0, az = 0, sp = p.sp, wait = false; const near = p.panic > 0 ? 7.5 : 5;
+    for (const h of holes) { if (h.dead) continue; const x = p.x - h.x, z = p.z - h.z, d = Math.hypot(x, z), rr = h.r + near; if (d < rr && d > 0.01) { const k = 1.02 - d / rr; ax += x / d * k; az += z / d * k; } }
+    const l = Math.hypot(ax, az);
+    if (l > 0.01) { ax /= l; az /= l; sp = 4.4; p.panic = 0.5; }
+    else if (p.panic > 0) { p.panic -= dt; ax = p.vx || 0; az = p.vz || 0; const q = Math.hypot(ax, az) || 1; ax /= q; az /= q; sp = 4.4 * Math.max(0, p.panic * 2); }
+    else {
+      const C = p.stay ? 0 : [[1, 1], [-1, 1], [-1, -1], [1, -1]][p.corner], x = (p.stay ? p.hx : p.cx + C[0] * 15.7) - p.x, z = (p.stay ? p.hz : p.cz + C[1] * 15.7) - p.z, d = Math.hypot(x, z) || 1; ax = x / d; az = z / d;
+      if (p.stay) wait = d < (p.rest ? 1.4 : 0.5); else if (d < 0.6) p.corner = (p.corner + p.dir + 4) % 4;
+      p.rest = wait; if (!wait) for (const h of holes) if (!h.dead) { const hx = h.x - p.x, hz = h.z - p.z; if (hx * ax + hz * az > 0 && Math.hypot(hx, hz) < h.r + (p.hold ? 9.5 : 8)) { wait = true; break; } } p.hold = wait && !p.rest; // 前面有洞：原地等它走开
+    }
+    if (wait) sp = 0; const a = 1 - Math.exp(-dt * (p.panic > 0 ? 9 : 6)); p.vx = (p.vx || 0) + (ax * sp - (p.vx || 0)) * a; p.vz = (p.vz || 0) + (az * sp - (p.vz || 0)) * a;
+    const v = Math.hypot(p.vx, p.vz); p.x += p.vx * dt; p.z += p.vz * dt; if (v > 0.25) { let dr = Math.atan2(p.vx, p.vz) - p.rot; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.rot += dr * Math.min(1, dt * 9); }
+    const m = Math.min(1, v / 1.2), r = Math.max(0, Math.min(1, (v - 2.3) / 2)); p.gait = (p.gait ?? p.ph) + dt * (8 + 9 * r) * m; const f = p.gait; p.hop = Math.abs(Math.sin(f)) * (0.12 + 0.28 * r) * m; p.tiltZ = Math.sin(f) * (0.09 + 0.13 * r) * m; p.dirty = true;
   }
 
   decor() {
