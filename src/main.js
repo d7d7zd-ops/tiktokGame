@@ -40,6 +40,7 @@ const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'chWin' && d.ch.h === dir.focus) dir.shake = 0.7;
   if (type !== 'eat' || d.hole === dir.focus) hud.on(type, d);
   if (type === 'zone') { sfx.play('alarm'); if (d.type === 'shrink') dir.want({ type: 'wide' }, 4, 3); }
+  if (type === 'breakaway') sfx.play('whoosh', d.hole);
   if (type === 'drain') sfx.play('slurp', d.victim);
   if (type === 'revive' && d.hole.user.demo === false) dir.want({ type: 'follow', hole: d.hole, tag: 'player', close: true }, 7, 3);
   if (type === 'join' || type === 'again') { const demo = d.hole.user.demo !== false; dir.want({ type: 'follow', hole: d.hole, tag: 'fresh', close: true }, 7, demo ? 1 : 3); }
