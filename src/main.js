@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Entry } from './entry.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -30,7 +31,10 @@ const sun = new THREE.DirectionalLight('#ffe2b0', 3.1), SUN = new THREE.Vector3(
 const city = new City(scene, 11), fx = new FX(scene), dir = new Director(camera), hud = new Hud(document.getElementById('hud'), Q.get('lang') || 'zh');
 const near = h => { const p = dir.pose; return Math.hypot(h.x - p.x, h.z - p.z) < p.dist * 0.5 && p.dist < 295; };
 const sfx = new Sfx(near); if (Q.get('mute') === '1') sfx.on = false;
+const entry = new Entry(document.getElementById('hud'), { lang: Q.get('lang') || 'zh', sent: (k, n) => hud.L.sent(k, n), sfx: sfx.play, off: Q.get('intro') === '0' }); // 礼物出场动画，?intro=0 关闭
 const game = new Game(scene, city, fx, (type, d) => {
+  if (type === 'gift') entry.add(d.hole, d.key, d.total, d.up);
+  if (type === 'end') entry.clear();
   if (type === 'gift') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, GIFTS[d.key].hold + (d.key === 'tongue' ? Math.min(12, d.n * 0.75) : 0), (GIFTS[d.key].cost >= 99 ? 5 : 4) + GIFTS[d.key].cost / 1000);
   if (type === 'slam' && d.hole === dir.focus) dir.shake = 1;
   if (type === 'dethrone' && d.hole === dir.focus) dir.shake = 1;
@@ -46,7 +50,7 @@ const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'join' || type === 'again') { const demo = d.hole.user.demo !== false; dir.want({ type: 'follow', hole: d.hole, tag: 'fresh', close: true }, 7, demo ? 1 : 3); }
   if (type === 'eat') { hud.pop(d.hole, Math.round(d.pts)); if (d.hole === dir.focus && d.item.pts >= 90) dir.shake = d.hole.giant ? Math.max(dir.shake, 0.42) : Math.min(1, 0.4 + d.item.pts / 320); }
   if (type === 'kill') { if (d.hole === dir.focus || d.victim === dir.focus) dir.shake = 0.8; if (d.victim.score > 60) dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 7, 2); }
-}, { stage: new Stage(scene), sfx: sfx.play, onAir: h => dir.focus === h && dir.k > 0.75, yaw: () => dir.pose.yaw, delay: +(Q.get('delay') || 0) });
+}, { stage: new Stage(scene), sfx: sfx.play, hold: (h, key) => entry.holding(h, key), onAir: h => dir.focus === h && dir.k > 0.75, yaw: () => dir.pose.yaw, delay: +(Q.get('delay') || 0) });
 hud.onGulp = (h, key) => { h.chomp = 1; h.sq.x = h.sq.z = 1.1 + Math.min(0.14, GIFTS[key].cost / 2500); fx.burst(h.x, 1, h.z, '#ffe27a', GIFTS[key].cost >= 99 ? 26 : 9, 1 + h.r * 0.13); sfx.play('take', h); };
 dir.onCut = s => hud.cut(s); hud.cut(dir.shot);
 const bots = Q.get('bots') === '0' ? null : new Bots(game, +(Q.get('bots') || 18));
@@ -79,11 +83,11 @@ function placeSun() {
   const tx = 2 * c.right / sun.shadow.mapSize.x; right.crossVectors(up, SUN).normalize(); lt.crossVectors(SUN, right); foc.set(p.x, 0, p.z); const a = foc.dot(right), b = foc.dot(lt); foc.addScaledVector(right, Math.round(a / tx) * tx - a).addScaledVector(lt, Math.round(b / tx) * tx - b);
   sun.target.position.copy(foc); sun.position.copy(foc).addScaledVector(SUN, d + s * 0.4); sun.target.updateMatrixWorld();
 }
-function step(dt) { bots?.update(dt); game.step(dt, dir.pose.yaw); city.update(dt, game.holes.concat(game.skills.extras())); fx.update(dt); dir.update(dt, game); }
+function step(dt) { bots?.update(dt); game.step(dt, dir.pose.yaw); city.update(dt, game.holes.concat(game.skills.extras())); fx.update(dt); dir.update(dt, game); entry.step(dt); }
 function draw(dt) {
   placeSun(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); city.sync(frustum);
   const h = dir.focus, hl = lens.uniforms.uHole.value; hl.w = lens.uniforms.uNight.value = 0; if (h && !h.dead) { foc.set(h.x, 0.5, h.z); const z = -lt.copy(foc).applyMatrix4(camera.matrixWorldInverse).z; foc.project(camera); U.uFocus.value.set((foc.x * 0.5 + 0.5) * W * dpr, (foc.y * 0.5 + 0.5) * H * dpr, (h.twins?.length ? h.r * 2.9 + 4 : h.r * 1.5 + 2.2) / (z * Math.tan(camera.fov * Math.PI / 360)) * H * dpr * 0.5, z - h.r * 0.6); lens.uniforms.uNight.value = h.party ? (h.party.night || 0) * Math.min(1, dir.k) : 0; if (h.lens || h.party) hl.set(foc.x * 0.5 + 0.5, foc.y * 0.5 + 0.5, Math.max(h.r, 3) * 1.08 / (z * Math.tan(camera.fov * Math.PI / 360)) * 0.5, h.lens * (dir.k < 1 ? dir.k : 1)); } else U.uFocus.value.z = 0;
-  lens.uniforms.uTilt.value = dir.pose.dist > 300 ? 0.55 : 1; hud.update(dt, game, camera, W, H, dir); composer.render(dt);
+  lens.uniforms.uTilt.value = dir.pose.dist > 300 ? 0.55 : 1; hud.update(dt, game, camera, W, H, dir); composer.render(dt); entry.draw(W, H, dpr);
 }
 { // 预热礼物道具的模型与着色器，避免首次送礼卡顿
   const w = ['duck', 'tyre', 'pot', 'donut', 'mic', 'lid', 'lamp', 'cone', 'base', 'houseA', 'houseB', 'shopDonut', 'shopBurger', 'shopCafe', 'aptB', 'tree', 'pine', 'blossom', 'clock', 'burger', 'icecone'].map(t => city.prop(t, 0, 0, { y: -400 })); draw(0); w.forEach(p => city.drop(p)); city.props = [];
@@ -110,4 +114,4 @@ document.getElementById('next').onclick = () => { dir.shot.until = 0; };
 document.getElementById('wide').onclick = () => dir.cut({ type: 'wide' }, 9);
 document.getElementById('safe').onchange = e => stage.classList.toggle('safe', e.target.checked);
 if (Q.get('live') === '1') document.body.classList.add('live');
-if (Q.get('manual') === '1') window.__g = { composer, camera, game, city, dir, bots, makeUser, step, draw, renderer, scene };
+if (Q.get('manual') === '1') window.__g = { entry, composer, camera, game, city, dir, bots, makeUser, step, draw, renderer, scene };

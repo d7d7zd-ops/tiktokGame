@@ -13,7 +13,7 @@ const VEH = new Set(CATS.car);
 
 export class Skills {
   constructor(game, opt) {
-    this.g = game; this.city = game.city; this.fx = game.fx; this.stage = opt.stage; this.sfx = opt.sfx || (() => { }); this.onAir = opt.onAir || (() => true); this.yaw = opt.yaw || (() => 0.6);
+    this.g = game; this.city = game.city; this.fx = game.fx; this.stage = opt.stage; this.sfx = opt.sfx || (() => { }); this.onAir = opt.onAir || (() => true); this.hold = opt.hold || (() => false); this.yaw = opt.yaw || (() => 0.6);
     this.win = Math.max(T.WINDOW, (opt.delay || 0) + 3);
     this.pend = new Map(); this.streaks = new Map(); this.seen = new Set(); this.users = new Map(); this.cd = new Map(); this.open = []; this.no = 0; this.t = 0;
   }
@@ -367,7 +367,7 @@ export class Skills {
       // 贵的先演；贵的还在等镜头时，便宜的不抢同一条演出通道
       let held = false; for (const e of s.q.length > 1 ? [...s.q].sort((p, q) => GIFTS[q.key].cost - GIFTS[p.key].cost) : [...s.q]) {
         const G = GIFTS[e.key]; if (this.t < e.at) continue; if (this.g.time < this.dur(e.key) + 0.4) { s.q.splice(s.q.indexOf(e), 1); this.stash(h.user, e.key, e.n); this.say(h.user, 'giftNext', e.key); continue; }
-        if (!e.go && !(e.key === 'gulp' && s.ch) && !this.onAir(h) && this.t - e.at < 2.4) { if (G.lane === 'main') held = true; continue; } if (held && (G.lane === 'main' || G.lane === 'gulp')) continue; e.go = true; s.rec ||= { tr: h.tr, n: h.eaten };
+        if (!e.go && !(e.key === 'gulp' && s.ch) && !this.onAir(h) && this.t - e.at < 2.4) { if (G.lane === 'main') held = true; continue; } if (held && (G.lane === 'main' || G.lane === 'gulp')) continue; if (!e.go && !(e.key === 'gulp' && s.ch) && this.hold(h, e.key) && this.t - e.at < 3.4) { if (G.lane === 'main') held = true; continue; } e.go = true; s.rec ||= { tr: h.tr, n: h.eaten };
         if (e.key === 'gulp') { if (s.go || h.air || s.on.main?.sup || s.on.main?.party || s.on.main?.t < 0.1 || !this.gulp(h)) continue; this.sfx('gift', h); if (--e.n <= 0) s.q.splice(s.q.indexOf(e), 1); continue; }
         if (s.on[G.lane] || h.air || (stuck && G.lane !== 'twin')) { if (G.lane === 'main') held = true; continue; } this.sfx('gift', h);
         if (e.key === 'tongue') { s.on.tongue = this.tongue(h, e.n * T.GRABS); e.n = 0; } else { s.on[G.lane] = this[e.key](h); s.on[G.lane].key = e.key; e.n--; } this.emit('cast', { hole: h, key: e.key }); if (e.n <= 0) s.q.splice(s.q.indexOf(e), 1);
