@@ -89,3 +89,15 @@ aside button{font:inherit;min-height:46px;border:0;border-radius:12px;background
 .alert{display:grid;justify-items:center;line-height:1.2}.alert small{font-size:.55em}
 .iris{position:absolute;z-index:8;left:50%;top:47%;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 .7em var(--c),0 0 0 1.1em #fff,0 0 0 300cqh #1d1042}
 .likes{position:absolute;z-index:10;right:4%;top:37%;width:12.9em;display:flex;justify-content:space-between;align-items:center;padding:.18em .8em;border-radius:9em;overflow:hidden;background:rgb(47 37 96/.82);color:#fff;font-size:1em}.likes i{position:absolute;left:0;top:0;bottom:0;background:#ff4f8b;transition:width .3s}.likes span,.likes b{position:relative;font-weight:400}.likes b{color:#ffe14d;font-variant-numeric:tabular-nums}.ended .likes{display:none}
+/* 精简布局：常驻信息收在顶部三行与底部一条，画面中段（约 23%–62%）留给黑洞 */
+.top{top:9.7%}.logo{font-size:2em}.en .logo{font-size:1.8em}
+.clock{display:flex;align-items:baseline;gap:.4em;margin:0;font-size:1.5em;padding:.22em .65em .26em;border-radius:9em}.clock small{font-size:.62em}
+.board{top:14.5%;left:4%;right:4%;width:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:.5em;padding:0;background:none;box-shadow:none;font-size:.9em}
+.row{grid-template-columns:auto 1fr auto;gap:.35em;padding:.16em .7em .16em .2em;border-radius:9em;background:rgb(47 37 96/.72);color:#fff;position:relative}.row img{width:1.6em;height:1.6em}
+.row b{position:absolute;left:-.25em;top:-.35em;width:1.25em;height:1.25em;display:grid;place-items:center;border-radius:50%;font-size:.8em;line-height:1;background:#fff;color:var(--ink);z-index:1}.row:nth-child(1) b{background:#ffd93b}.row:nth-child(2) b{color:var(--ink)}.row i{color:#ffe27a}
+@keyframes rowup{30%{background:#ff9d2b}}
+.feed{top:17.9%;width:58%;gap:.25em;font-size:.84em}.likes{top:17.9%;width:31%;font-size:.84em;padding:.2em .8em}
+.follow{top:62.9%;gap:.4em;padding:.12em .8em .12em .2em;background:rgb(47 37 96/.72);color:#fff;box-shadow:none;font-size:.95em}.follow>div{display:flex;align-items:baseline;gap:.4em}.follow img{width:1.6em;height:1.6em;box-shadow:0 0 0 .14em var(--c)}.follow small{color:#cfc8f5;font-size:.86em}.follow strong{font-size:1em;max-width:9em}.follow em{font-size:1.1em;color:#ffe27a}.follow.wide{padding:.12em .9em}
+.cta{top:66.4%;font-size:1.2em}.en .cta{font-size:1.05em}.tip{top:70.6%;font-size:.92em}
+.alert{top:27%;font-size:1.4em}.plus{font-size:1.15em}.plus.big{font-size:2em}.toast{font-size:1.15em}.ch{font-size:.88em}
+

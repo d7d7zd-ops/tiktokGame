@@ -1,7 +1,7 @@
 // 礼物出场动画：一条倾斜横贯屏幕的小剧场，每个礼物一段（1.3–3 秒）。纯 2D 画布，只做表现，不影响数值。
 // 坐标：横向 360 单位铺满屏宽，原点在横带中心，已倾斜；H 为横带半高
 import { GIFTS, TUNE } from './gifts.js';
-const INK = '#2f2560', PI = Math.PI, TAU = PI * 2, TILT = -0.19, CY = 0.4875, X = 215;
+const INK = '#2f2560', PI = Math.PI, TAU = PI * 2, TILT = -0.19, CY = 0.325, SIZE = 0.86, X = 215;
 const cl = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), mix = (a, b, u) => a + (b - a) * u;
 const seg = (t, a, b) => cl((t - a) / (b - a)), out = u => 1 - (1 - u) ** 3, inn = u => u * u * u, io = u => u * u * (3 - 2 * u);
 const back = u => u <= 0 ? 0 : 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2, boing = u => u <= 0 ? 0 : u >= 1 ? 1 : 1 - Math.exp(-5.5 * u) * Math.cos(u * 17);
@@ -123,7 +123,7 @@ export const SCENES = {
     if (t > 2) { p.confetti(0, -20, seg(t, 2, 2.75), 40, RAIN, 260); p.text('嗨！', 84, -84, 44, '#ffe14d', -0.15 + side * 0.06, back(seg(t, 2, 2.14)) * z, back(seg(t, 2, 2.14)) * z); }
   } },
   // 屏幕被撕开一道口子，里面有双巨眼在偷看
-  super: { D: 3, H: 56, dim: 0.62, cues: [[0.02, 'charge'], [0.5, 'shatter'], [1.05, 'hop'], [1.35, 'hop'], [1.62, 'boing'], [1.85, 'slam'], [2.0, 'slam'], [2.15, 'slam'], [2.62, 'inhale'], [2.86, 'nova']], draw(p, t, o) {
+  super: { D: 3, H: 56, dim: 0.4, cues: [[0.02, 'charge'], [0.5, 'shatter'], [1.05, 'hop'], [1.35, 'hop'], [1.62, 'boing'], [1.85, 'slam'], [2.0, 'slam'], [2.15, 'slam'], [2.62, 'inhale'], [2.86, 'nova']], draw(p, t, o) {
     const c = p.c, run = out(seg(t, 0.02, 0.42)), open = 56 * (0.05 + 0.95 * back(seg(t, 0.5, 0.78))) * (1 - inn(seg(t, 2.62, 2.88))), len = (X + 25) * run * (1 - inn(seg(t, 2.72, 2.92))), sh = t > 1.85 && t < 2.35 ? (2.35 - t) * 9 : 0; c.translate(Math.sin(t * 95) * sh, Math.cos(t * 83) * sh);
     if (len > 2) {
       const N = 26, jag = (i, s) => (0.78 + rnd(i + s * 50) * 0.42) * (i % 2 ? 1 : 0.86), path = g => { c.beginPath(); for (let i = 0; i <= N; i++) { const x = mix(-len, len, i / N), e = Math.min(1, (1 - Math.abs(x) / (len + 1)) * 6 + 0.35); c.lineTo(x, -(open * jag(i, 1) * e + g)); } for (let i = N; i >= 0; i--) { const x = mix(-len, len, i / N), e = Math.min(1, (1 - Math.abs(x) / (len + 1)) * 6 + 0.35); c.lineTo(x, open * jag(i, 2) * e + g); } c.closePath(); };
@@ -186,7 +186,7 @@ export class Entry {
   draw(W, H, dpr) {
     const e = this.cur, cv = this.cv; if (!e) { cv.hidden = true; return; } cv.hidden = false; const k = Math.min(dpr, 1.6), w = Math.round(W * k), h = Math.round(H * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const p = this.p, c = p.c, { t, s } = e, u = w / 360; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, w, h); if (s.dim) { c.fillStyle = `rgba(20,8,48,${s.dim * Math.min(seg(t, 0, 0.3), 1 - seg(t, s.D - 0.25, s.D))})`; c.fillRect(0, 0, w, h); }
-    c.setTransform(u, 0, 0, u, w / 2, h * CY); c.rotate(TILT); c.save(); s.draw(p, t, { color: e.h.color, title: info(e.key)[this.lang] || info(e.key).zh, D: s.D }); c.restore(); this.plate(e);
+    c.setTransform(u * SIZE, 0, 0, u * SIZE, w / 2, h * CY); c.rotate(TILT); c.save(); s.draw(p, t, { color: e.h.color, title: info(e.key)[this.lang] || info(e.key).zh, D: s.D }); c.restore(); this.plate(e);
   }
   // 名牌：头像、昵称、送了什么
   plate(e) {
