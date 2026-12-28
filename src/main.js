@@ -10,7 +10,7 @@ import { Game } from './game.js';
 import { Director } from './director.js';
 import { FX } from './fx.js';
 import { Hud } from './hud.js';
-import { Bots, connect, makeUser } from './live.js';
+import { Bots, connect, makeUser, noAvatar } from './live.js';
 import { U } from './toon.js';
 import { Stage } from './stage.js';
 import { Sfx } from './sfx.js';
@@ -62,6 +62,7 @@ hud.onTick = () => sfx.play('tick'); dir.onCut = s => hud.cut(s); hud.cut(dir.sh
 const host = c => c === 'start' ? game.lobby.start() : c === 'more' ? game.lobby.wait() : false; // 主播控制：开始 / 再等 15 秒
 addEventListener('keydown', e => { if (e.repeat || /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName) || game.phase !== 'ready') return; if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); host('start'); } else if (e.key === '+' || e.key === '=') host('more'); });
 const bots = Q.get('bots') === '0' ? null : new Bots(game, +(Q.get('bots') || 50));
+document.addEventListener('error', e => { const i = e.target, u = i.tagName === 'IMG' && i.getAttribute('src'); if (!u || !/^https:/.test(u)) return; const a = noAvatar(u); for (const h of game.holes) if (h.user.avatar === u) h.user.avatar = a; i.src = a; }, true);
 if (Q.get('ws')) connect(Q.get('ws'), e => { if (e.type === 'host') return host(e.cmd); e.user.demo = false; game.handle(e); });
 
 // 后期：MSAA → 辉光 → 色调 → 移轴虚化与暗角

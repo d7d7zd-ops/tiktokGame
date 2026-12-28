@@ -72,8 +72,8 @@ export class Hole {
     // 失败时的游泳圈条纹
     this.stripes = new THREE.Group(); g.add(this.stripes); this.stripes.visible = false; G.arc ||= new THREE.TorusGeometry(1.045, 0.125, 12, 12, Math.PI / 6).rotateX(Math.PI / 2); for (let i = 0; i < 6; i++) M(G.arc, white, this.stripes).rotation.y = i * Math.PI / 3;
     this.crown = new THREE.Group(); this.face.add(this.crown); this.crown.position.set(0, 0.62, -1.1); this.crown.rotation.x = 0.12;
-    const cr = M(new THREE.CylinderGeometry(0.29, 0.24, 0.16, 24, 1), gold, this.crown); cr.castShadow = true;
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.52, s = M(new THREE.ConeGeometry(0.095, 0.24, 8), gold, this.crown); s.position.set(Math.cos(a) * 0.24, 0.17, Math.sin(a) * 0.24); s.castShadow = true; const b = M(G.ball, i % 2 ? ruby : gold, this.crown); b.scale.setScalar(0.05); b.position.set(Math.cos(a) * 0.25, 0.3, Math.sin(a) * 0.25); }
+    const cr = M(G.band ||= new THREE.CylinderGeometry(0.29, 0.24, 0.16, 24, 1), gold, this.crown); cr.castShadow = true;
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + 0.52, s = M(G.spike ||= new THREE.ConeGeometry(0.095, 0.24, 8), gold, this.crown); s.position.set(Math.cos(a) * 0.24, 0.17, Math.sin(a) * 0.24); s.castShadow = true; const b = M(G.ball, i % 2 ? ruby : gold, this.crown); b.scale.setScalar(0.05); b.position.set(Math.cos(a) * 0.25, 0.3, Math.sin(a) * 0.25); }
     const jb = M(G.ball, ruby, this.crown); jb.scale.set(0.07, 0.07, 0.04); jb.position.set(0, 0, 0.27); this.crown.visible = false; this.crownS = 0;
     scene.add(g);
   }

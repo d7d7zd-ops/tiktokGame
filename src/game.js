@@ -73,10 +73,11 @@ export class Game {
   }
   target(h) {
     let best = null, bs = 0; h.hunting = false; const Z = this.zone, safe = (x, z, m) => Z.inside(x, z) > m;
-    if (h.by) { const o = h.by, l = Math.hypot(h.x - o.x, h.z - o.z) || 1; let x = h.x + (h.x - o.x) / l * 24, z = h.z + (h.z - o.z) / l * 24; if (!safe(x, z, 4)) { x += (Z.x - x) * 0.5; z += (Z.z - z) * 0.5; } return h.goal = { x, z, flee: 1 }; } // 正在被吸：拼命跑
+    const run = (o, len, jit = 0) => { const l = Math.hypot(h.x - o.x, h.z - o.z) || 1, [x, z] = this.away(h, (h.x - o.x) / l, (h.z - o.z) / l, len); return h.goal = { x: h.x + x * len + (Math.random() - 0.5) * jit, z: h.z + z * len + (Math.random() - 0.5) * jit, flee: 1 }; };
+    if (h.by) return run(h.by, 24); // 正在被吸：拼命跑
     if (!safe(h.x, h.z, h.r * 0.4 + 2)) return h.goal = { x: h.x + (Z.x - h.x) * 0.5, z: h.z + (Z.z - h.z) * 0.5, flee: 1 }; /* 往圈里跑 */
     const lk = this.skills.lockOf(h);
-    for (const o of this.holes) { if (o === h || o.dead) continue; const d = Math.hypot(o.x - h.x, o.z - h.z) - o.r - h.r; if ((o.giant || o.tr > h.tr * 1.15) && !h.busy && d < 9 + o.r) { const l = Math.hypot(h.x - o.x, h.z - o.z) || 1; return h.goal = { x: h.x + (h.x - o.x) / l * 20 + (Math.random() - 0.5) * 14, z: h.z + (h.z - o.z) / l * 20 + (Math.random() - 0.5) * 14, flee: 1 }; } }
+    for (const o of this.holes) { if (o === h || o.dead) continue; const d = Math.hypot(o.x - h.x, o.z - h.z) - o.r - h.r; if ((o.giant || o.tr > h.tr * 1.15) && !h.busy && d < 9 + o.r) return run(o, 20, 8); }
     if (lk) return h.goal = lk;
     for (const o of this.holes) { if (o === h || o.dead || o.busy || h.tr < o.tr * 1.15 || o.guard > this.skills.t || !safe(o.x, o.z, 0)) continue; const d = Math.hypot(o.x - h.x, o.z - h.z); if (d > 26 + h.r * 3) continue; const s = (o.score * 0.6 + 25) / Math.pow(d + 5, 1.5); if (s > bs) { bs = s; best = o; h.hunting = true; } }
     const taken = new Set(); for (const o of this.holes) if (o !== h && !o.dead && o.goal?.state === IDLE && Math.hypot(o.goal.x - o.x, o.goal.z - o.z) - o.r < Math.hypot(o.goal.x - h.x, o.goal.z - h.z) - h.r) taken.add(o.goal); // 别人更近的就不抢，免得挤成一团
@@ -115,11 +116,15 @@ export class Game {
       if ((b.esc > 0.3 || b.bt > 0 || b.rush > 0) && (b.et = (b.et || 0) - dt) <= 0) { b.et = b.bt > 0 ? 0.04 : 0.1; this.skills.stage?.trail(b, b.color); }
     }
   }
+  // 逃跑方向：尽量朝 (dx, dz)，但不撞地图边、不出圈
+  away(b, dx, dz, len) {
+    const Z = this.zone, L = EDGE - 6, bad = (x, z) => Math.abs(b.x + x * len) > L || Math.abs(b.z + z * len) > L || Z.inside(b.x + x * len, b.z + z * len) < 2; if (!bad(dx, dz)) return [dx, dz];
+    let best = -1e9, p = [dx, dz]; for (let i = 0; i < 16; i++) { const g = i * Math.PI / 8, x = Math.cos(g), z = Math.sin(g), s = x * dx + z * dz - (bad(x, z) ? 3 : 0); if (s > best) { best = s; p = [x, z]; } } return p;
+  }
   // 挣脱冲刺：背向大洞猛冲一小段，快撞到地图边或圈外时往圈心偏
   breakaway(b, a) {
     const B = TUNE.DRAIN.burst, Z = this.zone, L = EDGE - 6, l = Math.hypot(b.x - a.x, b.z - a.z); let dx = l > 0.1 ? (b.x - a.x) / l : 1, dz = l > 0.1 ? (b.z - a.z) / l : 0;
-    const bad = (x, z) => Math.abs(b.x + x * 22) > L || Math.abs(b.z + z * 22) > L || Z.inside(b.x + x * 22, b.z + z * 22) < 2;
-    if (bad(dx, dz)) { let best = -1e9, p = [dx, dz]; for (let i = 0; i < 16; i++) { const g = i * Math.PI / 8, x = Math.cos(g), z = Math.sin(g), s = x * dx + z * dz - (bad(x, z) ? 3 : 0); if (s > best) { best = s; p = [x, z]; } } [dx, dz] = p; }
+    [dx, dz] = this.away(b, dx, dz, 22);
     const sp = Math.max((5.4 + b.tr * 0.75) * b.speed * B.own, (5.4 + a.tr * a.boost * 0.75) * a.speed * B.foe); b.bt = B.T; b.burstCd = this.skills.t + B.cd; b.bv = [dx * sp, dz * sp]; b.sq.x = b.sq.z = 1.35;
     this.fx.burst(b.x, 0.8, b.z, b.color, 22, 1 + b.r * 0.2); this.skills.stage?.wave(b, b.r, b.r * 3.4, 0.4, '#ffffff'); this.emit('breakaway', { hole: b, from: a });
   }
@@ -130,8 +135,9 @@ export class Game {
     else if (this.phase === 'ready') { this.time -= dt; if (this.time <= 0) { this.start(); } if (!this.alive().length) this.time = TUNE.READY.time; } // 没人就停在原处等
     else { this.time -= dt; if (this.time <= 0) { for (const h of this.holes) h.dispose(); this.holes = []; this.leader = null; this.city.reset(); this.supply = null; this.round++; if (this.useReady) this.ready(); else this.start(); this.comeback(); } }
     const zv = this.zone.update(ROUND - this.time, ROUND, this.phase === 'play'); if (zv) { if (zv === 'shrink') { const l = this.zone.list, i = this.zone.i, s = l[i], n = l[i + 1]; this.loot.drop(i); this.supply = { i, at: s.t2 + (n ? n.t1 - n.t0 : ROUND - s.t2) * TUNE.LOOT.late }; } this.emit('zone', { type: zv, i: this.zone.i, next: this.zone.next }); } if (this.phase === 'play') { this.revive(dt); if (this.supply && ROUND - this.time >= this.supply.at) { const { i } = this.supply; this.supply = null; this.loot.drop(i, 2); this.emit('supply', { i }); } }
+    if (this.phase === 'play') this.city.index();
     this.skills.step(dt); this.loot.step(dt); this.fans.step(dt); this.crew.step(dt); this.gags.step(dt); this.lobby.step(dt);
-    const L = EDGE - 3; if (this.phase === 'play') this.city.index();
+    const L = EDGE - 3;
     for (const h of this.holes) {
       if (h.dead) { if (h.r < 0.05) { h.dispose(); h.gone = true; } else { const k = h.eater; h.x += (k.x - h.x) * dt * 7; h.z += (k.z - h.z) * dt * 7; h.sink += dt * h.r * 2; } continue; }
       if (h.bt > 0) h.bt -= dt;
@@ -146,7 +152,7 @@ export class Game {
       } else if (this.phase !== 'ready') { h.vx *= 0.92; h.vz *= 0.92; }
       h.x = Math.max(-L + h.r, Math.min(L - h.r, h.x + h.vx * dt)); h.z = Math.max(-L + h.r, Math.min(L - h.r, h.z + h.vz * dt));
       if (this.phase === 'play') this.storm(h, dt); if (this.phase !== 'play' || h.noEat || h.stuck || h.choke > 0) continue; const MR = (h.r * 1.4 + 1.6) * (h.rush > 0 ? TUNE.RUSH_CMD.mag : 1) * (1 + (h.crew || 0) * TUNE.CREW.mag); // 磁吸范围：小东西自己滑进来
-      for (const it of this.city.around(h.x, h.z, Math.max(MR, h.r) + 9, this.nearby ||= [])) {
+      for (const it of this.city.around(h.x, h.z, Math.max(MR, h.r) + 11, this.nearby ||= [])) {
         if (!it.solid || it.state !== IDLE || it.safe > this.skills.t) continue; const dx = it.x - h.x, dz = it.z - h.z, small = it.r < h.r * 0.5 && it.v === undefined && !it.linked, m = small ? MR + it.r : h.r + it.r; if (dx > m || dx < -m || dz > m || dz < -m) continue; const d = Math.hypot(dx, dz);
         if (h.r >= it.r * 1.06) { if (d < h.r - it.r * 0.35) this.swallow(h, it); else if (small && d < m) { const v = Math.min(d, (7 + h.r * 1.3) * dt); it.x -= dx / d * v; it.z -= dz / d * v; it.dirty = true; } }
         else if (d < h.r + it.r * 0.5) { if (it.h > 3) it.wob = 1; if (this.skills.contact(h, it)) break; }

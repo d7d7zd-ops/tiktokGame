@@ -35,8 +35,11 @@ export class Bots {
     this.come();
   }
 }
+// 头像地址打不开时改用卡通头像，同一地址不再重复请求
+const broken = new Map();
+export const noAvatar = url => { if (!broken.has(url)) { if (broken.size > 2000) broken.clear(); broken.set(url, avatar(url)); } return broken.get(url); };
 export function connect(url, onEvent) {
   let wait = 1000; const open = () => { let ws; try { ws = new WebSocket(url); } catch (e) { console.error('ws 地址无效', url, e); return; }
-    ws.onopen = () => { wait = 1000; }; ws.onmessage = m => { let e; try { e = JSON.parse(m.data); } catch { return; } if (e?.type === 'host') return onEvent({ type: 'host', cmd: e.cmd }); const id = e?.user?.id ?? e?.user?.name; if (!['chat', 'gift', 'like', 'follow'].includes(e?.type) || id == null) return; const name = String(e.user.name ?? id).slice(0, 24); onEvent({ type: e.type, id: e.id, gift: e.gift, count: e.count, text: String(e.text ?? ''), user: { id: String(id), name, avatar: /^https:/.test(e.user.avatar) ? e.user.avatar : avatar(name) } }); };
+    ws.onopen = () => { wait = 1000; }; ws.onmessage = m => { let e; try { e = JSON.parse(m.data); } catch { return; } if (e?.type === 'host') return onEvent({ type: 'host', cmd: e.cmd }); const id = e?.user?.id ?? e?.user?.name; if (!['chat', 'gift', 'like', 'follow'].includes(e?.type) || id == null) return; const name = String(e.user.name || id).trim().slice(0, 24); onEvent({ type: e.type, id: e.id, gift: e.gift, count: e.count, text: String(e.text ?? ''), user: { id: String(id), name, avatar: /^https:/.test(e.user.avatar) ? broken.get(e.user.avatar) || e.user.avatar : avatar(name) } }); };
     ws.onclose = () => { setTimeout(open, wait); wait = Math.min(15000, wait * 2); }; }; open();
 }

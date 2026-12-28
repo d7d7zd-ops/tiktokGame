@@ -227,7 +227,7 @@ export class City {
   index() {
     const n = 48, l = this.items; this.head ||= new Int32Array(n * n); if (!this.link || this.link.length < l.length) this.link = new Int32Array(l.length + 64); this.head.fill(-1); for (let i = 0; i < l.length; i++) { const it = l[i]; if (!it.solid || it.state !== IDLE) continue; const c = Math.max(0, Math.min(n - 1, (it.x + 192) >> 3)) * n + Math.max(0, Math.min(n - 1, (it.z + 192) >> 3)); this.link[i] = this.head[c]; this.head[c] = i; }
   }
-  around(x, z, R, out = []) { const n = 48, c = v => Math.max(0, Math.min(n - 1, (v + 192) >> 3)), i1 = c(x + R), j0 = c(z - R), j1 = c(z + R); out.length = 0; for (let i = c(x - R); i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = this.head[i * n + j]; k >= 0; k = this.link[k]) out.push(this.items[k]); return out; }
+  around(x, z, R, out = []) { if (!this.head) this.index(); const n = 48, c = v => Math.max(0, Math.min(n - 1, (v + 192) >> 3)), i1 = c(x + R), j0 = c(z - R), j1 = c(z + R); out.length = 0; for (let i = c(x - R); i <= i1; i++) for (let j = j0; j <= j1; j++) for (let k = this.head[i * n + j]; k >= 0; k = this.link[k]) out.push(this.items[k]); return out; }
   update(dt, holes) {
     this.t += dt; U.uTime.value += dt; this.parties = holes.filter(h => !h.dead && h.party).map(h => h.party);
     for (const c of this.cars) if (c.state === IDLE) this.moveCar(c, dt);

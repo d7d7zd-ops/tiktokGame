@@ -23,7 +23,7 @@ export class Skills {
   cool(id, k, s) { const key = k + '|' + id, r = (this.cd.get(key) ?? -1) - this.t; if (r > 0) return Math.ceil(r); this.cd.set(key, this.t + s); return 0; }
   say(user, key, ...args) { this.emit('say', { user, key, args }); }
   edible(h, it, k = 1) { return it.solid && it.state === IDLE && !(it.safe > this.t) && it.r * NEED <= h.r * k; }
-  *near(h, R) { for (const it of this.city.items) if (it.solid && it.state === IDLE) { const d = hyp(it.x - h.x, it.z - h.z); if (d - it.r <= R) yield [it, d]; } }
+  *near(h, R) { for (const it of this.city.around(h.x, h.z, R + 10)) if (it.solid && it.state === IDLE) { const d = hyp(it.x - h.x, it.z - h.z); if (d - it.r <= R) yield [it, d]; } }
 
   /* ---------- 入口 ---------- */
   gift(ev) {
@@ -238,7 +238,7 @@ export class Skills {
         if (back < 0) {
           if (!w.dn) { w.dn = true; this.land(w); this.fx.dust(w.x, w.z, w.r, [1, 0.95, 0.85]); } w.x = tx; w.z = tz; w.vx = (w.x - x0) / dt; w.vz = (w.z - z0) / dt; w.y = 0; w.mood = w.chomp > 0.5 ? 'wide' : w.md; const lean = 0.13 * om / 6, sx = Math.abs(Math.sin(an)); w.sqT.x = 1 + lean * (2 * sx - 1) * 1.5; w.sqT.z = 1 - lean * (2 * sx - 1) * 1.5;
           // 分身吃到的立刻算给本体；比分身大的先缩小再掉进去
-          for (const it of this.city.items) { if (a.v >= Q.max) break; if (it.linked || !it.pts || !this.edible(h, it)) continue; const d = hyp(it.x - w.x, it.z - w.z); if (d > w.r * 1.35 + Math.min(it.r, h.r) * 0.6) continue; it.big = Math.min(1, w.r * 0.95 / it.r); this.city.eat(it, w); a.n++; if (it.pts > 5) a.v++; h.eaten++; w.chomp = 1; this.sfx('pop', h, a.n % 8); const pts = this.g.gain(h, this.g.loot.worth(h, it) * mul, true); this.emit('eat', { hole: h, item: it, pts }); this.fx.burst(w.x, 0.8, w.z, w.color, 6, 0.8); }
+          for (const it of this.city.around(w.x, w.z, w.r * 1.35 + h.r + 2)) { if (a.v >= Q.max) break; if (it.linked || !it.pts || !this.edible(h, it)) continue; const d = hyp(it.x - w.x, it.z - w.z); if (d > w.r * 1.35 + Math.min(it.r, h.r) * 0.6) continue; it.big = Math.min(1, w.r * 0.95 / it.r); this.city.eat(it, w); a.n++; if (it.pts > 5) a.v++; h.eaten++; w.chomp = 1; this.sfx('pop', h, a.n % 8); const pts = this.g.gain(h, this.g.loot.worth(h, it) * mul, true); this.emit('eat', { hole: h, item: it, pts }); this.fx.burst(w.x, 0.8, w.z, w.color, 6, 0.8); }
           continue;
         }
         // 合体：排着队翻跟头跳进本体嘴里
