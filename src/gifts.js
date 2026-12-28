@@ -16,7 +16,16 @@ export const TUNE = {
   GRABS: 3,           // 一根仙女棒甩几次舌头
   TWIN: { n: 5, spin: 9.5, max: 40 }, // 分身大风车：分身数、转圈秒数、最多吃几件（路锥、长椅等小件不占名额）
   OPEN_CD: 20,        // 每人开启免费挑战的间隔
-  BURST_CD: 12, FIND_CD: 10, LOCK: 8,
+  BURST_CD: 12, LOCK: 8,
+  ROOM: 40,           // 同场人数上限，再来的观众当小弟
+  CREW: { per: 4, mag: 0.08, vip: 8 }, // 小弟：每个黑洞最多带几个、每个让磁吸范围扩大几成；vip 为送礼者可超出上限的名额
+  // 准备阶段：倒计时秒数、主播延长秒数、攒满开局加速所需点赞、开局加速秒数 [没人点赞, 攒满]、每人出生点旁的搞笑物件数
+  READY: { time: 20, more: 15, likes: 200, zip: [2, 10], gags: 3 },
+  // 评论「冲」：冷却 cd 秒，每个赞减 like 秒，但离上次至少 min 秒；冲 T 秒，速度为平时的 speed 倍，磁吸范围 × mag
+  RUSH_CMD: { cd: 15, like: 0.3, min: 5, T: 0.8, speed: 3.2, mag: 1.7 },
+  // 评论「找我」：镜头停留 hold 秒，个人冷却 cd 秒，两次之间全场至少隔 gap 秒，最多排 queue 人
+  FIND: { hold: 4, cd: 60, gap: 8, queue: 5 },
+  GAG: { max: 6 },    // 同时从洞里弹出来的动物上限
   FREE_MIN_PTS: 12,   // 小于此分值的物件不值得“卡住”
   FREE_MAX: 3,        // 同时进行的自然触发挑战上限
   SOLO: 30,           // 近多少秒只有一人活跃时，免费挑战只需一次助力
@@ -70,7 +79,8 @@ export const NEED = 1.06; // 现有规则：r ≥ 物件半径 × 1.06 可吞
 export const CATS = { lamp: ['lamp', 'signal'], car: ['sedan', 'taxi', 'van', 'icevan', 'bus'], fountain: ['fountain'] };
 
 const RULES = [
-  [/^(加入|join|1)$/, () => ({ cmd: 'join' })], [/^(找我|find me|find)$/, () => ({ cmd: 'find' })],
+  [/^(冲+|冲刺|rush|dash)$/, () => ({ cmd: 'rush' })],
+  [/^(加入|join|1)$/, () => ({ cmd: 'join' })], [/^(找我|我在哪里?|find me|find|where am i)[?？]?$/, () => ({ cmd: 'find' })],
   [/^(吃灯|eat lamp)$/, () => ({ cmd: 'eat', cat: 'lamp' })], [/^(吃车|eat car)$/, () => ({ cmd: 'eat', cat: 'car' })], [/^(吃泉|吃喷泉|eat fountain)$/, () => ({ cmd: 'eat', cat: 'fountain' })],
   [/^(爆吸|suck)$/, () => ({ cmd: 'burst' })], [/^(?:帮|help)\s*(\d{1,2})(?:号)?$/, m => ({ cmd: 'help', n: +m[1] })],
   [/^(嗨+|hype|party)$/, () => ({ cmd: 'hype' })], [/^(推翻|推翻国王|overthrow)$/, () => ({ cmd: 'coup' })],

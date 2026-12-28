@@ -15,7 +15,7 @@ export class Skills {
   constructor(game, opt) {
     this.g = game; this.city = game.city; this.fx = game.fx; this.stage = opt.stage; this.sfx = opt.sfx || (() => { }); this.onAir = opt.onAir || (() => true); this.hold = opt.hold || (() => false); this.yaw = opt.yaw || (() => 0.6);
     this.win = Math.max(T.WINDOW, (opt.delay || 0) + 3);
-    this.pend = new Map(); this.streaks = new Map(); this.seen = new Set(); this.users = new Map(); this.cd = new Map(); this.open = []; this.no = 0; this.t = 0;
+    this.pend = new Map(); this.streaks = new Map(); this.seen = new Set(); this.users = new Map(); this.cd = new Map(); this.open = []; this.no = 0; this.t = 0; this.finds = []; this.findAt = 0; this.watch = opt.watch || (() => false); this.busyCam = opt.busyCam || (() => false);
   }
   emit(k, d) { this.g.emit(k, d); }
   dur(k) { return k === 'gulp' ? this.win + 3 + BUFFS.gulp.T : GIFTS[k].dur; }
@@ -31,8 +31,8 @@ export class Skills {
   gift(ev) {
     if (ev.id != null) { if (this.seen.has(ev.id)) return; this.seen.add(ev.id); if (this.seen.size > 5000) this.seen.delete(this.seen.values().next().value); }
     const key = giftKey(ev.gift), n = clamp(Math.floor(+ev.count || 1), 1, 99); if (!key) { this.emit('unmapped', { user: ev.user, gift: ev.gift }); return; }
-    const h = this.g.find(ev.user.id) || (this.g.phase === 'play' ? this.g.join(ev.user) : null); // 没有黑洞：送礼直接进场或复活
-    if (!h || this.g.phase !== 'play') { this.stash(ev.user, key, n); this.say(ev.user, h || this.g.phase !== 'play' ? 'giftNext' : 'giftJoin', key); return; }
+    const h = this.g.find(ev.user.id) || (this.g.phase !== 'rest' ? this.g.solid(this.g.join(ev.user, false, true)) : null); // 没有黑洞：送礼直接进场或复活
+    if (!h || this.g.phase !== 'play') { this.stash(ev.user, key, n); this.say(ev.user, this.g.phase === 'ready' ? 'giftGo' : h || this.g.phase !== 'play' ? 'giftNext' : 'giftJoin', key); return; }
     if (this.g.time < this.dur(key) + 0.5) { this.stash(ev.user, key, n); this.say(ev.user, 'giftNext', key); return; }
     this.queue(h, key, n); this.got(h, key, n);
   }
@@ -53,11 +53,26 @@ export class Skills {
   }
   command(user, c) {
     if (c.cmd === 'help') return this.help(user, c.n); if (c.cmd === 'hype') return this.hype(user); if (c.cmd === 'coup') return this.coup(user);
-    const h = this.g.find(user.id); if (!h) return this.say(user, 'needJoin'); if (this.g.phase !== 'play') return;
-    if (c.cmd === 'find') { const w = this.cool(user.id, 'find', T.FIND_CD); if (w) return this.say(user, 'cool', w); h.flash = 2.4; return this.emit('find', { hole: h }); }
+    const mate = this.g.crew.of(user.id), h = this.g.find(user.id) || mate?.h; if (!h) return this.say(user, 'needJoin'); if (c.cmd === 'rush') return this.rushCmd(user, h, mate); if (this.g.phase !== 'play') return;
+    if (c.cmd === 'find') return this.findMe(user, h); if (mate) return this.say(user, 'crewed', h.user.name);
     if (c.cmd === 'eat') return this.lock(h, c.cat);
     if (c.cmd === 'burst') return this.burst(h);
   }
+
+  // 冲：被吸就逃，在圈外就回圈，有小黑洞就追，否则冲向最值的一堆；小弟发「冲」替主人拽一件东西过来
+  rushCmd(user, h, mate) {
+    const R = T.RUSH_CMD, play = this.g.phase === 'play'; if (this.g.phase === 'rest') return; if (play && (h.ctl || h.air || h.stuck || h.toss || h.giant)) return this.say(user, 'rushBusy');
+    const w = this.cool(user.id, 'rush', play ? R.cd : 3); if (w) return play && this.say(user, 'rushCool', w); this.cd.set('rushAt|' + user.id, this.t);
+    if (mate) { let b = null, bs = 0; if (play) for (const [it, d] of this.near(h, h.r * 2 + 8)) if (this.edible(h, it)) { const s = it.pts / (d + 4); if (s > bs) { bs = s; b = it; } } if (b) this.pull(h, b, 0.5); this.sfx('hop', h, 3); return this.emit('mateRush', { user, hole: h, ok: !!b }); }
+    this.g.rush(h);
+  }
+  hasten(id, n) { const k = 'rush|' + id, v = this.cd.get(k), a = this.cd.get('rushAt|' + id); if (v > this.t && a != null) this.cd.set(k, Math.min(v, Math.max(a + T.RUSH_CMD.min, v - n * T.RUSH_CMD.like))); }
+  // 找我：排队请镜头过来；正在播大礼物时先等着，镜头已经在拍就只闪一下
+  findMe(user, h) {
+    const F = T.FIND, q = this.finds; if (this.watch(h)) { h.flash = 2.4; return this.emit('find', { hole: h, here: true }); } if (q.some(o => o.user.id === user.id)) return; const left = Math.ceil((this.cd.get('find|' + user.id) ?? 0) - this.t); if (left > 0) return this.say(user, 'cool', left);
+    if (q.length >= F.queue) return this.say(user, 'findFull'); this.cd.set('find|' + user.id, this.t + F.cd); q.push({ user }); if (q.length > 1 || this.t < this.findAt || this.busyCam()) this.say(user, 'findWait', q.length);
+  }
+  stepFind() { if (!this.finds.length || this.t < this.findAt || this.busyCam()) return; const { user } = this.finds[0], h = this.g.find(user.id) || this.g.crew.of(user.id)?.h; if (!h) { this.finds.push(this.finds.shift()); if (!this.g.revs.some(r => r.user.id === user.id)) { this.finds.pop(); this.cd.delete('find|' + user.id); } return; } this.finds.shift(); /* 正在复活的先等着，已出局的退还冷却 */ this.findAt = this.t + T.FIND.gap; h.flash = 2.4; this.emit('find', { hole: h }); }
 
   /* ---------- 持续增益 ---------- */
   buff(h, key, T0 = BUFFS[key].T) {
@@ -356,7 +371,7 @@ export class Skills {
   // 需要被行人避让、参与绘制更新的额外黑洞
   extras() { const l = []; for (const h of this.g.holes) if (h.twins) for (const w of h.twins) if (w.group.parent) l.push(w); return l; }
   step(dt) {
-    this.t += dt; const play = this.g.phase === 'play', { stage } = this;
+    this.t += dt; const play = this.g.phase === 'play', { stage } = this; if (play) this.stepFind();
     for (const h of this.g.holes) {
       const s = h.sk; if (!s) continue; if (h.dead) { this.clear(h, true); continue; } if (!play) continue;
       this.stepBuffs(h, s, dt, s.on.main?.sup ? s.on.main.rate || 1 : 1); if (s.jobs) for (const j of [...s.jobs]) if (j.step(dt)) s.jobs.splice(s.jobs.indexOf(j), 1);
@@ -397,6 +412,6 @@ export class Skills {
   // 终场：未落口的全部释放，未执行的礼物留到下一局
   endRound() {
     for (const h of this.g.holes) this.clear(h);
-    this.open = []; this.stage.clear(); for (const { p } of this.pads || []) this.city.drop(p); this.pads = [];
+    this.open = []; this.finds = []; this.stage.clear(); for (const { p } of this.pads || []) this.city.drop(p); this.pads = [];
   }
 }

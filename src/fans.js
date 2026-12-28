@@ -7,8 +7,8 @@ export class Fans {
 
   /* ---------- 点赞 ---------- */
   like(ev) {
-    const n = Math.max(1, Math.min(100, Math.floor(+ev.count || 1))), h = this.g.find(ev.user.id); this.likes += n; const o = this.by.get(ev.user.id) || { user: ev.user, n: 0 }; o.n += n; if (this.by.size < 3000 || o.n > n) this.by.set(ev.user.id, o);
-    if (h) h.tk = Math.min(F.tickle * 3, (h.tk || 0) + n); this.g.emit('like', { user: ev.user, hole: h, n });
+    const n = Math.max(1, Math.min(100, Math.floor(+ev.count || 1))), h = this.g.find(ev.user.id); if (this.g.phase === 'ready') this.g.lobby.likes += n; else this.likes += n; this.g.skills.hasten(ev.user.id, n); const o = this.by.get(ev.user.id) || { user: ev.user, n: 0 }; o.n += n; if (this.by.size < 3000 || o.n > n) this.by.set(ev.user.id, o);
+    if (h && this.g.phase !== 'ready') h.tk = Math.min(F.tickle * 3, (h.tk || 0) + n); this.g.emit('like', { user: ev.user, hole: h, n });
   }
   tickle(h) {
     h.tk -= F.tickle; h.tkcd = F.gap; h.laugh = 1.5; h.zip = F.zip; h.spit = { n: F.candy, t: 0.25 }; this.sfx('giggle', h); this.g.emit('tickle', { hole: h });
@@ -24,7 +24,7 @@ export class Fans {
   }
 
   /* ---------- 关注 ---------- */
-  follow(ev) { const id = ev.user.id; if (this.followers.has(id)) return; if (this.followers.size > 5000) this.followers.delete(this.followers.keys().next().value); this.followers.set(id, 0); const h = this.g.find(id); if (h) this.joined(h); const n = h || (this.g.phase === 'play' ? this.g.join(ev.user) : null); this.g.emit('follow', { user: ev.user, hole: n }); }
+  follow(ev) { const id = ev.user.id; if (this.followers.has(id)) return; if (this.followers.size > 5000) this.followers.delete(this.followers.keys().next().value); this.followers.set(id, 0); const h = this.g.find(id); if (h) this.joined(h); const n = h || (this.g.phase !== 'rest' ? this.g.solid(this.g.join(ev.user)) : null); this.g.emit('follow', { user: ev.user, hole: n }); }
   joined(h) { if (!this.followers.has(h.user.id) || this.ducks.some(d => d.h === h)) return; const it = this.city.prop('duck', h.x + 2, h.z + 2, { s: 0.01 }); this.ducks.push({ it, h, t: Math.random() * 9, m: 'walk', wait: 3, a: Math.random() * 6 }); this.sfx('quack', h); }
   // 主人快被吸干：鸭子跳进对方嘴里堵住
   plug(b, a) { const d = this.ducks.find(d => d.h === b); if (!d || this.g.t < (this.followers.get(b.user.id) || 0) || d.m === 'plug') return false; this.letGo(d); this.followers.set(b.user.id, this.g.t + F.duck.cd); d.m = 'plug'; d.foe = a; d.t = 0; d.x0 = d.it.x; d.z0 = d.it.z; a.choke = F.duck.plug; b.hp = Math.max(b.hp, 0.6); b.guard = this.g.skills.t + F.duck.plug; b.by = null; this.sfx('quack', b); this.g.emit('plug', { hole: b, foe: a }); return true; }

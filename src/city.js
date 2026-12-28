@@ -8,7 +8,10 @@ import { toyMaterial, seaMaterial, U } from './toon.js';
 export const N = 6, BLOCK = 36, ROAD = 10, PITCH = BLOCK + ROAD, HALF = (N * PITCH + ROAD) / 2, BEACH = 22, EDGE = HALF + BEACH;
 const bc = i => -HALF + ROAD + BLOCK / 2 + i * PITCH;   // 街区中心
 const rc = k => -HALF + ROAD / 2 + k * PITCH;           // 道路中心
+export const ARENA = { x: bc(1), z: bc(4), R: 14 };       // 准备阶段的擂台：左下公园
 export const GONE = 2, IDLE = 0, FALL = 1, POP = 3, HELD = 4; // HELD：被某个技能预留，其他黑洞不可争抢
+
+const GAGS = ['chook', 'goose', 'flamer', 'speaker', 'capy', 'toilet', 'chook', 'goose', 'capy'];
 
 export function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
@@ -22,7 +25,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Qua
 export class City {
   constructor(scene, seed = 7) { this.parties = [];
     this.scene = scene; this.rand = rng(seed); this.items = []; this.loot = []; this.cars = []; this.peds = []; this.byType = {}; this.t = 0;
-    this.buildGround(); this.layout(); this.traffic(); this.extra(); this.stock(); this.decor(); this.instantiate();
+    this.buildGround(); this.layout(); this.traffic(); this.extra(); this.funny(); this.stock(); this.decor(); this.instantiate();
   }
   add(type, x, z, rot = 0, o = {}) {
     const T = TYPES[type];
@@ -133,10 +136,13 @@ export class City {
     }
   }
 
+  // 搞笑物件：每个街区两件
+  funny() { const R = this.rand; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) for (let q = 0, n = 0; q < 90 && n < 2; q++) { const t = GAGS[R() * GAGS.length | 0], r = TYPES[t].r, x = bc(i) + (R() - 0.5) * 32, z = bc(j) + (R() - 0.5) * 32; if (this.items.every(o => o.person || o.v !== undefined || Math.hypot(o.x - x, o.z - z) > o.r * 1.12 + r)) { this.add(t, x, z, R() * 6.28); n++; } } }
+
   // 空投库存：平时不在场上，由 loot.js 投放
   stock() {
     const put = (t, theme, s) => { const it = this.add(t, 0, 0, this.rand() * 6.28, { s }); it.state = GONE; it.loot = true; it.theme = theme; this.loot.push(it); };
-    THEMES.forEach((l, i) => { for (let q = 0; q < TUNE.LOOT.n[i]; q++) put(l[q % l.length], i, 1 + i * 0.12); }); for (let q = 0; q < TUNE.FANS.eggs + 4; q++) put(q % 9 ? 'egg' : 'goldegg', 9, 1);
+    THEMES.forEach((l, i) => { for (let q = 0; q < TUNE.LOOT.n[i]; q++) put(l[q % l.length], i, 1 + i * 0.12); }); for (let q = 0; q < TUNE.FANS.eggs + 4; q++) put(q % 9 ? 'egg' : 'goldegg', 9, 1); for (let q = 0; q < TUNE.ROOM * TUNE.READY.gags; q++) put(GAGS[q % GAGS.length], 8, 1);
   }
 
   /* 车流：沿路网右行，路口贝塞尔转弯 */
@@ -270,14 +276,16 @@ export class City {
         it.t -= dt; if (it.t < 0) { if (holes.every(h => Math.hypot(h.x - it.hx, h.z - it.hz) > h.r + it.r + 5)) this.regrow(it); else it.t = 4; }
       } else if (it.state === POP) {
         it.t += dt; const u = Math.min(1, it.t / 0.75), e = 1 - Math.pow(2, -9 * u) * Math.cos(u * 11); it.sy = Math.max(0.01, e); it.sx = Math.max(0.01, 0.55 + 0.45 * u + (e - 1) * -0.35); it.dirty = true; if (u >= 1) { it.sx = it.sy = 1; it.state = IDLE; }
+      } else if (it.state === IDLE && it.T.idle && !(it.wob > 0)) { const a = this.t * it.T.idle[0] + it.hx * 1.7, k = it.T.idle[1]; it.tiltZ = Math.sin(a) * k; it.tiltX = Math.cos(a * 0.7) * k * 0.6; it.sy = 1 + Math.sin(a * 2) * it.T.idle[2]; it.dirty = true;
       } else if (it.wob > 0) { it.wob = Math.max(0, it.wob - dt * 2); const a = it.wob * 0.05; it.tiltZ = Math.sin(this.t * 34 + it.hx) * a; it.tiltX = Math.cos(this.t * 29 + it.hz) * a; it.dirty = true; }
     }
   }
 
   fall(it, dt) {
     it.t += dt; const h = it.hole, big = Math.min(1, it.h / 14);
-    it.vy += dt * (34 - big * 14) * (it.t < 0.12 + big * 0.25 ? 0.25 : 1); it.drop += it.vy * dt; const k = Math.exp(-it.t * 2.6); const lim = Math.max(0, it.rad - it.r * 0.8); const d = Math.min(Math.hypot(it.ox, it.oz), lim + 3 * k) * k;
+    it.vy += dt * (34 - big * 14) * (it.t < 0.12 + big * 0.25 + (it.T.gag ? 0.3 : 0) ? (it.T.gag ? 0.1 : 0.25) : 1); it.drop += it.vy * dt; const k = Math.exp(-it.t * 2.6); const lim = Math.max(0, it.rad - it.r * 0.8); const d = Math.min(Math.hypot(it.ox, it.oz), lim + 3 * k) * k;
     it.x = h.x + Math.cos(it.ang) * d; it.z = h.z + Math.sin(it.ang) * d; const tl = Math.min(1.25 - big * 0.65, it.t * (1.9 - big)); it.tiltX = -Math.sin(it.ang) * tl; it.tiltZ = Math.cos(it.ang) * tl; it.rot += it.spin * dt; it.sx = it.sy = (1 - Math.min(0.45, it.t * 0.35)) * (it.big || 1); it.dirty = true;
+    if (it.T.gag) { const f = it.t * 42; it.tiltZ += Math.sin(f) * 0.35; it.sy *= it.type === 'chook' ? 1.35 + Math.sin(f) * 0.3 : 1 + Math.sin(f * 0.8) * 0.22; } // 边掉边挣扎
     if (it.drop > it.h + it.rad * 1.9 + 2 || it.t > 3) { it.state = GONE; it.t = it.quick ? TUNE.SUPER.regrow * (0.8 + Math.random() * 0.5) : (it.type === 'candy' ? 8 : it.r < 1.2 ? 12 : 22) + Math.random() * 10; }
   }
   compose(it) {

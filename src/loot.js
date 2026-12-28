@@ -6,8 +6,8 @@ export class Loot {
   constructor(game) { this.g = game; this.city = game.city; this.fly = []; }
   behind(h) { const L = this.g.leader && !this.g.leader.dead ? this.g.leader.score : 0; return h === this.g.leader || L <= h.score ? 0 : 1 - h.score / L; }
   // 一件空投值多少分：榜首吃打四折，落后的按差距补
-  worth(h, it) { if (!it.loot) return it.pts; const b = this.behind(h), C = TUNE.LOOT.close, L = b ? this.g.leader.score - h.score : 0; return it.pts * (0.4 + b) + L * b * (it.r < 1 ? C[0] : it.r < 2 ? C[1] : C[2]); }
-  clear() { this.fly = []; for (const it of this.city.loot) { it.state = GONE; it.dirty = true; } }
+  worth(h, it) { if (!it.loot || it.theme === 8) return it.pts; const b = this.behind(h), C = TUNE.LOOT.close, L = b ? this.g.leader.score - h.score : 0; return it.pts * (0.4 + b) + L * b * (it.r < 1 ? C[0] : it.r < 2 ? C[1] : C[2]); }
+  clear() { this.fly = []; for (const it of this.city.loot) { if (it.dn) this.city.still(it); it.state = GONE; it.dirty = true; } }
   free(x, z, r) { if (Math.abs(x) > EDGE - 6 || Math.abs(z) > EDGE - 6) return false; for (const o of this.city.items) if (o.solid && o.r > 0.7 && o.state !== GONE && Math.abs(o.x - x) < 14 && Math.hypot(o.x - x, o.z - z) < (o.r + r) * 0.8) return false; return true; }
   drop(stage) {
     const Z = this.g.zone, [cx, cz, R] = Z.list[stage].b, pool = this.city.loot.filter(l => l.theme === stage && l.state === GONE), low = this.g.alive().sort((a, b) => a.score - b.score); low.length = Math.ceil(low.length / 2); this.near = new Map();
@@ -20,6 +20,8 @@ export class Loot {
       }
     });
   }
+  // 开局与进场：身边落几件搞笑物件
+  welcome(h, n, wait) { const pool = this.city.loot.filter(l => l.theme === 8 && l.state === GONE && !this.fly.some(f => f.it === l)).sort(() => Math.random() - 0.5); for (const it of pool.slice(0, n)) for (let q = 0; q < 24; q++) { const a = Math.random() * 6.283, d = h.tr + 2.5 + Math.random() * (5 + q * 0.5), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; if (this.free(x, z, it.r)) { this.toss(it, x, z, wait + Math.random() * 0.6, 30); break; } } }
   // 镜头看哪里：分到空投最多的落后者（真人优先），没有就看圈心
   scene(stage) { const Z = this.g.zone, [cx, cz, R] = Z.list[stage].b, o = [...(this.near || [])].filter(([h]) => !h.dead && Math.hypot(h.x - cx, h.z - cz) < R).sort((a, b) => (b[0].user.demo === false) - (a[0].user.demo === false) || b[1] - a[1])[0]?.[0]; return o ? { x: o.x, z: o.z } : { x: cx, z: cz }; }
   // 从 up 米高处落下，落地弹一下才可以吃

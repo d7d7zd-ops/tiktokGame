@@ -14,7 +14,7 @@ import { Bots, connect, makeUser } from './live.js';
 import { U } from './toon.js';
 import { Stage } from './stage.js';
 import { Sfx } from './sfx.js';
-import { GIFTS } from './gifts.js';
+import { GIFTS, TUNE } from './gifts.js';
 import { icon } from './icons.js';
 
 const Q = new URLSearchParams(location.search), low = Q.get('q') === 'low';
@@ -46,6 +46,8 @@ const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'zone') { sfx.play('alarm'); if (d.type === 'shrink') dir.want({ type: 'spot', ...game.loot.scene(d.i) }, 4.2, 3.6); }
   if (type === 'hen') { dir.want({ type: 'track', obj: d.obj }, 6.5, 3.8); entry.add({ user: d.user || { id: 'hen', name: hud.L.all, avatar: '' }, color: '#ffc52e' }, 'hen', 1, true); }
   if (type === 'follow') entry.add(d.hole || { user: d.user, color: '#ffc52e' }, 'duck', 1, true);
+  if (type === 'find' && !d.here) dir.want({ type: 'follow', hole: d.hole, tag: 'found', close: true }, TUNE.FIND.hold, 3.4);
+  if (type === 'rush') { sfx.play('whoosh', d.hole); if (d.hole === dir.focus) dir.punch = 0.7; else if (d.hole.user.demo === false && game.phase === 'play') dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 4, 2.2); }
   if (type === 'plug') { if (d.hole === dir.focus || d.foe === dir.focus) dir.punch = 1; if (d.hole.user.demo === false) dir.want({ type: 'follow', hole: d.hole, tag: 'duel' }, 5, 3.2); }
   if (type === 'breakaway') { sfx.play('whoosh', d.hole); if (d.hole === dir.focus || d.from === dir.focus) dir.punch = 0.8; }
   if (type === 'drain') { sfx.play('slurp', d.victim); if (d.victim.user.demo === false || d.hole === game.leader) dir.want({ type: 'follow', hole: d.victim, tag: 'duel' }, 5, 3); }
@@ -53,11 +55,13 @@ const game = new Game(scene, city, fx, (type, d) => {
   if (type === 'join' || type === 'again') { const demo = d.hole.user.demo !== false; dir.want({ type: 'follow', hole: d.hole, tag: 'fresh', close: true }, 7, demo ? 1 : 3); }
   if (type === 'eat') { hud.pop(d.hole, Math.round(d.pts)); if (d.hole === dir.focus && d.item.pts >= 90) dir.shake = d.hole.giant ? Math.max(dir.shake, 0.42) : Math.min(1, 0.4 + d.item.pts / 320); }
   if (type === 'kill') { if (d.hole === dir.focus || d.victim === dir.focus) { dir.shake = 0.8; dir.punch = 1; } if (d.victim.score > 60) dir.want({ type: 'follow', hole: d.hole, tag: 'player' }, 7, 2); }
-}, { stage: new Stage(scene), sfx: sfx.play, hold: (h, key) => entry.holding(h, key), onAir: h => dir.focus === h && dir.k > 0.75, yaw: () => dir.pose.yaw, delay: +(Q.get('delay') || 0) });
+}, { stage: new Stage(scene), sfx: sfx.play, hold: (h, key) => entry.holding(h, key), onAir: h => dir.focus === h && dir.k > 0.75, yaw: () => dir.pose.yaw, delay: +(Q.get('delay') || 0), ready: Q.get('ready') !== '0', watch: h => dir.focus === h && dir.k >= 1 && dir.shot.until - dir.t > 1.5, busyCam: () => (dir.shot.pr || 0) >= 4 && dir.t < dir.shot.until });
 hud.onGulp = (h, key) => { if (key === 'thumb') { h.sq.x = 1.12; h.sq.z = 0.9; fx.burst(h.x, 1, h.z, '#ff7ab0', 3, 0.8 + h.r * 0.1); sfx.play('pop', h, 5); return; } h.chomp = 1; h.sq.x = h.sq.z = 1.1 + Math.min(0.14, GIFTS[key].cost / 2500); fx.burst(h.x, 1, h.z, '#ffe27a', GIFTS[key].cost >= 99 ? 26 : 9, 1 + h.r * 0.13); sfx.play('take', h); };
-dir.onCut = s => hud.cut(s); hud.cut(dir.shot);
+hud.onTick = () => sfx.play('tick'); dir.onCut = s => hud.cut(s); hud.cut(dir.shot);
+const host = c => c === 'start' ? game.lobby.start() : c === 'more' ? game.lobby.wait() : false; // 主播控制：开始 / 再等 15 秒
+addEventListener('keydown', e => { if (e.repeat || /INPUT|SELECT|BUTTON|TEXTAREA/.test(e.target.tagName) || game.phase !== 'ready') return; if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); host('start'); } else if (e.key === '+' || e.key === '=') host('more'); });
 const bots = Q.get('bots') === '0' ? null : new Bots(game, +(Q.get('bots') || 18));
-if (Q.get('ws')) connect(Q.get('ws'), e => { e.user.demo = false; game.handle(e); });
+if (Q.get('ws')) connect(Q.get('ws'), e => { if (e.type === 'host') return host(e.cmd); e.user.demo = false; game.handle(e); });
 
 // 后期：MSAA → 辉光 → 色调 → 移轴虚化与暗角
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: low ? 2 : 4, stencilBuffer: true });
@@ -105,13 +109,14 @@ document.getElementById('load')?.remove();
 const $ = id => document.getElementById(id), form = $('sim'), me = () => { const u = makeUser(form.elements.who.value.trim() || '小测试'); u.demo = false; return u; };
 const chat = (text, u = me()) => game.handle({ type: 'chat', user: u, text }); let guest = 1;
 form.addEventListener('submit', e => { e.preventDefault(); chat(form.elements.say.value); });
-for (const c of ['加入', '找我', '吃灯', '吃车', '吃泉', '爆吸', '嗨', '推翻']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => chat(c); $('cmds').append(b); }
+for (const c of ['加入', '冲', '找我', '吃灯', '吃车', '吃泉', '爆吸', '嗨', '推翻']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => chat(c); $('cmds').append(b); }
 for (const k in GIFTS) { const b = document.createElement('button'), i = document.createElement('img'), s = document.createElement('span'); i.src = icon(k); i.alt = ''; s.textContent = GIFTS[k].zh; b.title = `${GIFTS[k].gift} · ${GIFTS[k].cost} 钻`; b.append(i, s); b.onclick = () => { const u = me(); if (!game.find(u.id)) chat('加入', u); game.handle({ type: 'gift', user: u, gift: k, count: +$('combo').value }); }; $('gifts').append(b); }
 // 换一位观众来帮当前挑战 / 推翻 / 蹦迪
 $('guest').onclick = () => { const u = makeUser('热心路人' + guest++), c = game.skills.open.filter(c => c.phase === 'in' || c.phase === 'wait').sort((a, b) => (b.h === dir.focus) - (a.h === dir.focus))[0]; if (c) chat('帮' + c.no, u); else if (game.skills.kings().length) chat('推翻', u); else chat('嗨', u); };
 $('scene').onclick = () => { // 摆好“喷泉差一口”的演示现场
   const u = me(), h = game.find(u.id) || game.join(u); if (!h) return; const f = city.items.filter(i => i.type === 'fountain' && i.state === 0).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; if (!f || h.sk?.ch) return; h.score = 131; h.tr = f.r * 1.06 / 1.16; h.x = f.x - 9; h.z = f.z + 3; h.pref = 'fountain'; dir.cut({ type: 'follow', hole: h, tag: 'player', pr: 4 }, 14); game.handle({ type: 'gift', user: u, gift: 'gulp', count: 1 }); };
 if (bots) { $('helpers').onchange = e => { bots.helpers = e.target.checked; }; $('spend').onchange = e => { bots.spend = e.target.checked; }; }
+$('hgo').onclick = () => host('start'); $('hmore').onclick = () => host('more');
 $('snd').checked = sfx.on; $('snd').onchange = e => { sfx.on = e.target.checked; };
 $('like').onclick = () => game.handle({ type: 'like', user: me(), count: 15 }); $('allike').onclick = () => { for (let i = 0; i < 4; i++) game.handle({ type: 'like', user: makeUser('热心路人' + i), count: 50 }); }; $('fol').onclick = () => { const u = me(); game.fans.followers.delete(u.id); game.handle({ type: 'follow', user: u }); };
 document.getElementById('next').onclick = () => { dir.shot.until = 0; };

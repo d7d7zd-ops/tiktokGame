@@ -17,6 +17,7 @@ npm run dev
 | `lang=en` | 英文界面 |
 | `bots=0` | 关闭模拟观众（数字为人数，默认 18） |
 | `q=low` | 低画质 |
+| `ready=0` | 跳过准备阶段，直接开局 |
 | `delay=2.5` | 实测直播往返延迟（95 分位，秒），挑战与投票窗口按「延迟 + 3 秒」延长 |
 | `mute=1` | 关闭音效 |
 | `ws=ws://127.0.0.1:8765` | 接收弹幕中转程序的消息 |
@@ -27,6 +28,7 @@ npm run dev
 {"type":"chat","user":{"id":"123","name":"Mia","avatar":"https://..."},"text":"加入"}
 {"type":"like","id":"事件唯一编号","user":{"id":"123","name":"Mia"},"count":15}
 {"type":"follow","id":"事件唯一编号","user":{"id":"123","name":"Mia"}}
+{"type":"host","cmd":"start"}
 {"type":"gift","id":"事件唯一编号","user":{"id":"123","name":"Mia"},"gift":"仙女棒","count":3}
 ```
 
@@ -35,9 +37,15 @@ npm run dev
 
 ## 指令
 
-加入、找我、吃灯 / 吃车 / 吃泉、爆吸、帮N、嗨、推翻（英文：join、find me、eat lamp / eat car / eat fountain、suck、help N、hype、overthrow）
+加入、冲、找我（我在哪里）、吃灯 / 吃车 / 吃泉、爆吸、帮N、嗨、推翻（英文：join、dash、find me、eat lamp / eat car / eat fountain、suck、help N、hype、overthrow）
 
 ## 对局
+
+- **准备阶段**：每局先有 20 秒热身，黑洞在擂台上互相顶撞（发「冲」撞得更狠），不能吃东西；点赞攒满 200 个，全员开局加速 10 秒；这时送的礼物开局立刻放。主播按空格（或面板「开始本局」、消息 `{"type":"host","cmd":"start"}`）进入 3 秒倒数，按 `+`（或 `cmd:"more"`）延长 15 秒，每局一次。没人加入就一直等。数值在 `TUNE.READY`。
+- **冲**：主要的免费操作。被吸时逃跑、在圈外时回圈、附近有小黑洞就追，否则冲向路上最值钱的方向；冷却 15 秒，每个赞减 0.3 秒，最短 5 秒。数值在 `TUNE.RUSH_CMD`。
+- **找我**：镜头飞过去拍 4 秒；个人冷却 60 秒，全场间隔 8 秒，多人排队，不打断正在演的大礼物。数值在 `TUNE.FIND`。
+- **人数**：同场最多 40 个黑洞（`TUNE.ROOM`）。满员后加入的人当小弟，跟着某个黑洞帮它扩大磁吸范围，发「冲」替主人拽一件东西；有空位自动转正，送礼直接转正。数值在 `TUNE.CREW`。
+- **搞笑物件**：尖叫鸡、充气人、音箱、马桶、大鹅、水豚，被吞时各有反应；大鹅和水豚会戴着泳镜从洞里弹出来走掉。开局每人身边落 3 件。见 `src/gags.js`。
 
 - **缩圈**：一局 240 秒，分 5 次缩圈，最后 24 秒决战。右上角是缩圈倒计时，地上白圈是下一圈。圈外每秒掉体型，礼物增益期间免疫。数值在 `TUNE.ZONE`。
 - **吞玩家**：大洞碰到小洞先把对方吸小，约 2.3 秒吸干才能吞掉；被吸的人越久跑得越快，最多两倍速；被吸到剩一半时会触发 0.7 秒的挣脱冲刺（7 秒冷却）。数值在 `TUNE.DRAIN`。
@@ -82,6 +90,7 @@ npm run dev
 - `src/city.js` 城市布局、车流行人、坠落与重生
 - `src/hole.js` 黑洞角色
 - `src/gifts.js` 礼物、指令与数值配置　`src/skills.js` 技能与挑战　`src/stage.js` 演出特效　`src/sfx.js` 合成音效
+- `src/lobby.js` 准备阶段　`src/crew.js` 小弟　`src/gags.js` 搞笑物件
 - `src/game.js` 规则　`src/director.js` 自动导播　`src/hud.js` 界面　`src/live.js` 指令来源
 
 字体：ZCOOL KuaiLe（SIL OFL 1.1），已子集化。

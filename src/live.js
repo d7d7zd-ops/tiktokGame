@@ -13,11 +13,15 @@ export const makeUser = name => ({ id: name, name, avatar: avatar(name) });
 
 export class Bots {
   constructor(game, size) { this.g = game; this.size = size; this.t = 0; this.helpers = true; this.spend = false; this.gt = 6; this.plan = []; this.names = NAMES.slice().sort(() => Math.random() - 0.5); }
+  come() { const u = this.names.find(x => !this.g.holes.some(h => h.user.id === x) && !this.g.crew.of(x)); if (!u) return; this.names.push(this.names.splice(this.names.indexOf(u), 1)[0]); this.g.handle({ type: 'chat', user: makeUser(u), text: '加入' }); }
+  // 准备阶段：陆续进场，顺手点赞和冲撞
+  warm(dt) { this.plan = []; if ((this.t -= dt) < 0) { this.t = 0.4 + Math.random() * 0.8; if (this.g.alive().length < this.size) this.come(); } if (this.helpers && (this.lt = (this.lt ?? 2) - dt) < 0) { this.lt = 0.4 + Math.random() * 0.6; const l = this.g.alive(), h = l[Math.random() * l.length | 0]; if (h && h.user.demo !== false) this.g.handle(Math.random() < 0.5 ? { type: 'chat', user: h.user, text: '冲' } : { type: 'like', user: h.user, count: 2 + Math.random() * 9 | 0 }); } }
   update(dt) { // 人少补得快，满员后偶尔来一个
-    if (this.g.phase !== 'play') { this.plan = []; return; } const S = this.g.skills, say = (n, text) => this.g.handle({ type: 'chat', user: makeUser(n), text }), any = () => this.names[Math.random() * this.names.length | 0];
+    if (this.g.phase === 'rest') { this.plan = []; return; } if (this.g.phase === 'ready') return this.warm(dt); const S = this.g.skills, say = (n, text) => this.g.handle({ type: 'chat', user: makeUser(n), text }), any = () => this.names[Math.random() * this.names.length | 0];
     if (this.helpers) { // 模拟观众帮忙、蹦迪、推翻、点赞、关注
       if ((this.lt = (this.lt ?? 2) - dt) < 0) { this.lt = 0.5 + Math.random(); const l = this.g.alive(), h = l[Math.random() * Math.min(5, l.length) | 0]; if (h) this.g.handle({ type: 'like', user: h.user, count: 1 + Math.random() * 6 | 0 }); }
       if ((this.ft = (this.ft ?? 12) - dt) < 0) { this.ft = 22 + Math.random() * 25; const l = this.g.alive().filter(h => h.user.demo !== false), h = l[Math.random() * l.length | 0]; if (h) this.g.handle({ type: 'follow', user: h.user }); }
+      if ((this.rt = (this.rt ?? 5) - dt) < 0) { this.rt = 2 + Math.random() * 4; const l = this.g.alive().filter(h => h.user.demo !== false), h = l[Math.random() * l.length | 0]; if (h) say(h.user.name, '冲'); }
       for (const c of S.open) if (!c.bot) { c.bot = true; if (Math.random() < 0.75) this.plan.push({ t: 2.6 + Math.random() * 4, f: () => say(any(), '帮' + c.no) }); if (c.h.user.demo !== false && Math.random() < 0.6) this.plan.push({ t: 1.5 + Math.random() * 4, f: () => say(c.h.user.name, '爆吸') }); }
       for (const a of S.parties()) if (!a.bot) { a.bot = true; for (let i = 0; i < 26; i++) this.plan.push({ t: 1.5 + Math.random() * 17, f: () => say(any(), '嗨') }); }
       for (const h of S.kings()) { const b = S.king(h); if (!b.bot) { b.bot = true; const n = Math.floor(Math.random() * (b.need * 1.7)); for (let i = 0; i < n; i++) this.plan.push({ t: 4 + Math.random() * 22, f: () => say(this.names[i], '推翻') }); } }
@@ -25,11 +29,11 @@ export class Bots {
     for (const p of this.plan) { p.t -= dt; if (p.t <= 0) p.f(); } this.plan = this.plan.filter(p => p.t > 0);
     if (this.spend && (this.gt -= dt) < 0) { this.gt = 5 + Math.random() * 6; const l = this.g.alive().filter(h => h.user.demo !== false), k = ['tongue', 'tongue', 'tongue', 'dash', 'dash', 'twin', 'twin', 'gulp', 'boom', 'party', 'super']; if (l.length) this.g.handle({ type: 'gift', user: l[Math.random() * l.length | 0].user, gift: k[Math.random() * k.length | 0], count: 1 }); }
     this.t -= dt; if (this.t > 0) return; const n = this.g.alive().length; this.t = n < this.size * 0.6 ? 0.35 : 2.5 + Math.random() * 3; if (n >= this.size) return;
-    const u = this.names.find(x => !this.g.holes.some(h => h.user.id === x)); if (!u) return; this.names.push(this.names.splice(this.names.indexOf(u), 1)[0]); this.g.handle({ type: 'chat', user: makeUser(u), text: '加入' });
+    this.come();
   }
 }
 export function connect(url, onEvent) {
   let wait = 1000; const open = () => { let ws; try { ws = new WebSocket(url); } catch (e) { console.error('ws 地址无效', url, e); return; }
-    ws.onopen = () => { wait = 1000; }; ws.onmessage = m => { let e; try { e = JSON.parse(m.data); } catch { return; } const id = e?.user?.id ?? e?.user?.name; if (!['chat', 'gift', 'like', 'follow'].includes(e?.type) || id == null) return; const name = String(e.user.name ?? id).slice(0, 24); onEvent({ type: e.type, id: e.id, gift: e.gift, count: e.count, text: String(e.text ?? ''), user: { id: String(id), name, avatar: /^https:/.test(e.user.avatar) ? e.user.avatar : avatar(name) } }); };
+    ws.onopen = () => { wait = 1000; }; ws.onmessage = m => { let e; try { e = JSON.parse(m.data); } catch { return; } if (e?.type === 'host') return onEvent({ type: 'host', cmd: e.cmd }); const id = e?.user?.id ?? e?.user?.name; if (!['chat', 'gift', 'like', 'follow'].includes(e?.type) || id == null) return; const name = String(e.user.name ?? id).slice(0, 24); onEvent({ type: e.type, id: e.id, gift: e.gift, count: e.count, text: String(e.text ?? ''), user: { id: String(id), name, avatar: /^https:/.test(e.user.avatar) ? e.user.avatar : avatar(name) } }); };
     ws.onclose = () => { setTimeout(open, wait); wait = Math.min(15000, wait * 2); }; }; open();
 }
