@@ -53,6 +53,12 @@ export class Game {
   alive() { return this.holes.filter(h => !h.dead); }
   // 镜头方向（东南）上有没有高楼挡着
   hidden(x, z) { const c = Math.cos(0.6), s = Math.sin(0.6); return (this.tall ||= this.city.items.filter(i => i.h > 7 && i.solid && !i.loot)).some(i => { if (i.state !== IDLE) return false; const dx = i.x - x, dz = i.z - z, f = dx * s + dz * c; return f > -2 && f < i.h * 0.9 + i.r && Math.abs(dx * c - dz * s) < i.r + 2; }); }
+  // 直接离场（关闭模拟观众时用），不算被吞
+  leave(ok) {
+    for (const h of this.holes) if (!h.dead && ok(h.user)) { this.skills.clear(h); this.fx.burst(h.x, 0.6, h.z, h.color, 10, 1); h.dispose(); h.dead = h.gone = true; }
+    this.holes = this.holes.filter(h => !h.gone); if (this.leader?.gone) this.leader = null; for (const h of this.holes) if (h.by?.gone) h.by = null;
+    this.revs = this.revs.filter(r => !ok(r.user)); for (const m of [...this.crew.list]) if (ok(m.user)) this.crew.drop(m); for (const [id, r] of this.recent) if (ok(r.user)) { this.recent.delete(id); this.prev?.delete(id); }
+  }
   // 圈内找一处离大洞最远的落脚点
   spot(live) { const Z = this.zone, R = Math.min(Z.r * 0.8, EDGE * 1.2), L = EDGE - 24; let best = -1e9, p = [Z.x, Z.z]; for (let i = 0; i < 28; i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * R, x = Z.x + Math.cos(a) * q, z = Z.z + Math.sin(a) * q; if (Math.abs(x) > L || Math.abs(z) > L) continue; let d = 90; for (const o of live) d = Math.min(d, Math.hypot(o.x - x, o.z - z) - o.r * 3); if (d > best && !this.loot.free(x, z, 3)) d -= 60; /* 别落在房子底下 */ if (d > best && this.hidden(x, z)) d -= 40; if (d > best) { best = d; p = [x, z]; } } return p; }
   // quiet：开新局批量进场，不逐个播报；back：被吞后保留的体型
@@ -121,7 +127,7 @@ export class Game {
   step(dt, yaw) {
     this.t += dt;
     if (this.phase === 'play') { this.time -= dt; if (this.time <= 0) { this.skills.endRound(); this.fans.end(); this.loot.clear(); this.crew.end(); this.gags.clear(); this.phase = 'rest'; this.time = REST; this.emit('end', { top: this.alive().sort((a, b) => b.score - a.score).slice(0, 3) }); } }
-    else if (this.phase === 'ready') { this.time -= dt; if (this.time <= 0) { if (this.alive().length) this.start(); else this.time = 5; } } // 没人就一直等
+    else if (this.phase === 'ready') { this.time -= dt; if (this.time <= 0) { this.start(); } if (!this.alive().length) this.time = TUNE.READY.time; } // 没人就停在原处等
     else { this.time -= dt; if (this.time <= 0) { for (const h of this.holes) h.dispose(); this.holes = []; this.leader = null; this.city.reset(); this.supply = null; this.round++; if (this.useReady) this.ready(); else this.start(); this.comeback(); } }
     const zv = this.zone.update(ROUND - this.time, ROUND, this.phase === 'play'); if (zv) { if (zv === 'shrink') { const l = this.zone.list, i = this.zone.i, s = l[i], n = l[i + 1]; this.loot.drop(i); this.supply = { i, at: s.t2 + (n ? n.t1 - n.t0 : ROUND - s.t2) * TUNE.LOOT.late }; } this.emit('zone', { type: zv, i: this.zone.i, next: this.zone.next }); } if (this.phase === 'play') { this.revive(dt); if (this.supply && ROUND - this.time >= this.supply.at) { const { i } = this.supply; this.supply = null; this.loot.drop(i, 2); this.emit('supply', { i }); } }
     this.skills.step(dt); this.loot.step(dt); this.fans.step(dt); this.crew.step(dt); this.gags.step(dt); this.lobby.step(dt);

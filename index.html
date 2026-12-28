@@ -10,20 +10,25 @@
 <body>
 <main id="stage"><canvas id="gl"></canvas><div id="hud"></div><div id="load">城市搭建中…</div>
 <div class="mask m1">主播信息区</div><div class="mask m2">评论与礼物区</div></main>
-<aside>
-<h2>主播控制</h2><div class="grid g2"><button id="hgo">开始本局</button><button id="hmore">再等 15 秒</button></div>
-<h2>模拟弹幕</h2>
-<form id="sim"><label for="who">观众昵称</label><input id="who" name="who" value="小测试" maxlength="16" autocomplete="off">
-<label for="say">评论内容</label><input id="say" name="say" value="加入" maxlength="30" autocomplete="off"><button>发送评论</button></form>
-<div id="cmds" class="grid"></div>
-<h2>送礼物</h2><label for="combo">连送数量</label><select id="combo"><option>1</option><option>3</option><option>10</option></select>
+<button id="fold" type="button" aria-expanded="false" aria-controls="panel">测试面板</button>
+<aside id="panel">
+<section id="host" hidden><p id="stat" role="status"></p><button id="hgo" class="go">开始本局</button><button id="hmore">再等 15 秒</button></section>
+<section id="s-chat"><label class="sw"><span>模拟弹幕</span><input type="checkbox" id="chaton" role="switch"></label>
+<div class="body">
+<div class="line"><label for="crowd">观众人数</label><select id="crowd"><option>18</option><option>50</option><option>100</option></select></div>
+<form id="sim"><div class="line"><label for="who">我的昵称</label><input id="who" name="who" value="小测试" maxlength="16" autocomplete="off"></div>
+<div class="line"><input id="say" name="say" value="加入" maxlength="30" autocomplete="off" aria-label="评论内容"><button class="go">发送</button></div></form>
+<div id="cmds" class="grid g4"></div>
+<div class="grid g3"><button id="like">点 15 赞</button><button id="allike">全场 200 赞</button><button id="fol">关注</button></div>
+</div></section>
+<section id="s-gift"><label class="sw"><span>模拟礼物</span><input type="checkbox" id="gifton" role="switch"></label>
+<div class="body">
+<div class="line"><label for="combo">连送数量</label><select id="combo"><option>1</option><option>3</option><option>10</option></select></div>
 <div id="gifts" class="grid g2"></div>
-<h2>点赞与关注</h2><button id="like">我点 15 个赞</button><button id="allike">全场点 200 个赞</button><button id="fol">我关注主播</button>
-<label for="crowd">模拟观众人数</label><select id="crowd"><option>18</option><option>50</option><option>100</option></select>
-<button id="scene">演示：蛇吞喷泉</button><button id="guest">另一位观众推翻／嗨</button>
-<label class="ck"><input type="checkbox" id="helpers" checked>模拟观众会互动</label><label class="ck"><input type="checkbox" id="spend">模拟观众自动送礼</label><label class="ck"><input type="checkbox" id="snd" checked>音效</label>
-<h2>镜头</h2><button id="next">切到下一个目标</button><button id="wide">全城俯瞰</button>
-<label class="ck"><input type="checkbox" id="safe">显示 TikTok 界面遮挡示意</label>
+<label class="ck"><input type="checkbox" id="spend">观众自动送礼</label>
+</div></section>
+<section><h2>镜头和声音</h2><div class="grid g2"><button id="next">下一个目标</button><button id="wide">全城俯瞰</button></div>
+<label class="ck"><input type="checkbox" id="snd" checked>音效</label><label class="ck"><input type="checkbox" id="safe">显示 TikTok 遮挡区</label></section>
 </aside>
 <script type="module" src="/src/main.js"></script>
 </body>

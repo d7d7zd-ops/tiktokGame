@@ -13,11 +13,14 @@ export function avatar(seed) {
 export const makeUser = name => ({ id: name, name, avatar: avatar(name) });
 
 export class Bots {
-  constructor(game, size) { this.g = game; this.size = size; this.t = 0; this.helpers = true; this.spend = false; this.gt = 6; this.plan = []; this.names = NAMES.slice().sort(() => Math.random() - 0.5); }
+  constructor(game, size) { this.g = game; this.size = size; this.t = 0; this.on = true; this.helpers = true; this.spend = false; this.gt = 6; this.plan = []; this.names = NAMES.slice().sort(() => Math.random() - 0.5); }
   come() { const u = this.names.find(x => !this.g.holes.some(h => h.user.id === x) && !this.g.crew.of(x)); if (!u) return; this.names.push(this.names.splice(this.names.indexOf(u), 1)[0]); this.g.handle({ type: 'chat', user: makeUser(u), text: '加入' }); }
   // 准备阶段：陆续进场，顺手点赞和冲撞
   warm(dt) { this.plan = []; if ((this.t -= dt) < 0) { this.t = (0.4 + Math.random() * 0.8) * Math.min(1, 14 / this.size); if (this.g.alive().length < this.size) this.come(); } if (this.helpers && (this.lt = (this.lt ?? 2) - dt) < 0) { this.lt = 0.4 + Math.random() * 0.6; const l = this.g.alive(), h = l[Math.random() * l.length | 0]; if (h && h.user.demo !== false) this.g.handle(Math.random() < 0.5 ? { type: 'chat', user: h.user, text: '冲' } : { type: 'like', user: h.user, count: 2 + Math.random() * 9 | 0 }); } }
+  // 关闭模拟弹幕：模拟观众全部离场，已安排的评论作废
+  set(on) { this.on = on; if (!on) { this.plan = []; this.g.leave(u => u.demo !== false); } }
   update(dt) { // 人少补得快，满员后偶尔来一个
+    if (!this.on) return;
     if (this.g.phase === 'rest') { this.plan = []; return; } if (this.g.phase === 'ready') return this.warm(dt); const S = this.g.skills, say = (n, text) => this.g.handle({ type: 'chat', user: makeUser(n), text }), any = () => this.names[Math.random() * this.names.length | 0];
     if (this.helpers) { // 模拟观众帮忙、蹦迪、推翻、点赞、关注
       if ((this.lt = (this.lt ?? 2) - dt) < 0) { this.lt = 0.5 + Math.random(); const l = this.g.alive(), h = l[Math.random() * Math.min(5, l.length) | 0]; if (h) this.g.handle({ type: 'like', user: h.user, count: 1 + Math.random() * 6 | 0 }); }

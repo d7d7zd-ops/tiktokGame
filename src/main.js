@@ -112,12 +112,17 @@ const chat = (text, u = me()) => game.handle({ type: 'chat', user: u, text }); l
 form.addEventListener('submit', e => { e.preventDefault(); chat(form.elements.say.value); });
 for (const c of ['加入', '冲', '找我', '吃灯', '吃车', '吃泉', '嗨', '推翻']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = () => chat(c); $('cmds').append(b); }
 for (const k in GIFTS) { const b = document.createElement('button'), i = document.createElement('img'), s = document.createElement('span'); i.src = icon(k); i.alt = ''; s.textContent = GIFTS[k].zh; b.title = `${GIFTS[k].gift} · ${GIFTS[k].cost} 钻`; b.append(i, s); b.onclick = () => { const u = me(); if (!game.find(u.id)) chat('加入', u); game.handle({ type: 'gift', user: u, gift: k, count: +$('combo').value }); }; $('gifts').append(b); }
-// 换一位观众来推翻 / 蹦迪
-$('guest').onclick = () => { const u = makeUser('热心路人' + guest++); if (game.skills.kings().length) chat('推翻', u); else chat('嗨', u); };
-$('scene').onclick = () => { // 摆好“喷泉差一口”的演示现场
-  const u = me(), h = game.find(u.id) || game.join(u); if (!h) return; const f = city.items.filter(i => i.type === 'fountain' && i.state === 0).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; if (!f || h.sk?.ch) return; h.score = 131; h.tr = f.r * 1.06 / 1.16; h.x = f.x - 9; h.z = f.z + 3; h.pref = 'fountain'; dir.cut({ type: 'follow', hole: h, tag: 'player', pr: 4 }, 14); game.handle({ type: 'gift', user: u, gift: 'gulp', count: 1 }); };
-if (bots) { $('crowd').value = String(bots.size); $('crowd').onchange = e => { bots.size = +e.target.value; }; $('helpers').onchange = e => { bots.helpers = e.target.checked; }; $('spend').onchange = e => { bots.spend = e.target.checked; }; }
-$('hgo').onclick = () => host('start'); $('hmore').onclick = () => host('more');
+// 开关：关掉后模拟观众离场、停止自动送礼，对应的测试按钮收起；下次打开记得选择
+const keep = (id, def) => { try { return (localStorage.getItem('ht.' + id) ?? (def ? '1' : '0')) === '1'; } catch { return def; } }, save = (id, v) => { try { localStorage.setItem('ht.' + id, v ? '1' : '0'); } catch { /* 无存储权限 */ } };
+const flip = (id, box, fn) => { const el = $(id), go = () => { $(box).classList.toggle('off', !el.checked); fn(el.checked); }; el.checked = Q.get('manual') === '1' || keep(id, true); el.onchange = () => { save(id, el.checked); go(); }; go(); };
+flip('chaton', 's-chat', on => { if (bots && bots.on !== on) bots.set(on); });
+flip('gifton', 's-gift', on => { if (bots) bots.spend = on && $('spend').checked; });
+$('spend').onchange = e => { if (bots) bots.spend = e.target.checked; };
+if (bots) { $('crowd').value = String(bots.size); $('crowd').onchange = e => { bots.size = +e.target.value; }; }
+// 主播控制只在准备阶段出现；延长用过一次就收起
+const board = () => { const on = game.phase === 'ready', n = game.alive().length, more = game.lobby.more > 0; $('host').hidden = !on; if (!on) return; const s = Math.max(0, Math.ceil(game.time)); $('stat').textContent = n ? `${n} 人已就位，${s} 秒后开始` : '等人加入，加入后开始倒计时'; $('hgo').disabled = !n || s <= 3; $('hmore').hidden = !more; $('hmore').disabled = !n; $('host').classList.toggle('solo', !more); };
+setInterval(board, 200); board(); $('fold').onclick = () => { const o = $('panel').classList.toggle('open'); $('fold').setAttribute('aria-expanded', o); $('fold').textContent = o ? '收起' : '测试面板'; };
+$('hgo').onclick = () => { host('start'); board(); }; $('hmore').onclick = () => { host('more'); board(); };
 $('snd').checked = sfx.on; $('snd').onchange = e => { sfx.on = e.target.checked; };
 $('like').onclick = () => game.handle({ type: 'like', user: me(), count: 15 }); $('allike').onclick = () => { for (let i = 0; i < 4; i++) game.handle({ type: 'like', user: makeUser('热心路人' + i), count: 50 }); }; $('fol').onclick = () => { const u = me(); game.fans.followers.delete(u.id); game.handle({ type: 'follow', user: u }); };
 document.getElementById('next').onclick = () => { dir.shot.until = 0; };
